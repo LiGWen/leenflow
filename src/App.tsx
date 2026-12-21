@@ -11,6 +11,7 @@ import {
   FolderPlus,
   Globe2,
   History,
+  Columns3,
   Layers3,
   LoaderCircle,
   MessageSquare,
@@ -40,7 +41,11 @@ import {
   type Workspace,
 } from "../shared/types";
 import { languageNames, translate, type MessageKey } from "./i18n";
+import { copyText } from "./clipboard";
 import MessageOutput from "./MessageOutput";
+import QuickSwitch from "./QuickSwitch";
+import TaskBoard from "./TaskBoard";
+import { workbenchText } from "./workbench-i18n";
 import "./release.css";
 const api = window.leenflow;
 const initial: AppState = {
@@ -59,11 +64,11 @@ const initial: AppState = {
     theme: "default",
     backgroundImage: "",
   },
-  version: "0.1.1",
+  version: "0.1.2",
   platform: "win32",
   secureStorageAvailable: false,
 };
-type Page = "chat" | "history" | "models" | "discovery" | "settings";
+type Page = "chat" | "board" | "history" | "models" | "discovery" | "settings";
 const themeKey: Record<Theme, MessageKey> = {
   default: "default",
   dark: "dark",
@@ -117,6 +122,23 @@ export default function App() {
   const [scanning, setScanning] = useState(false);
   const [approval, setApproval] = useState("");
   const [following, setFollowing] = useState(true);
+  const [quickSwitch, setQuickSwitch] = useState(false);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k" &&
+        !event.altKey &&
+        !event.isComposing
+      ) {
+        if (document.querySelector("dialog[open], [role='dialog']")) return;
+        event.preventDefault();
+        setQuickSwitch(true);
+      }
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const locale = state.settings.locale;
@@ -426,6 +448,15 @@ export default function App() {
           <Plus size={18} />
           {t("newChat")}
         </button>
+        <button
+          type="button"
+          className="quick-switch-trigger"
+          onClick={() => setQuickSwitch(true)}
+        >
+          <Search size={16} />
+          {workbenchText(locale, "quickOpen")}
+          <kbd>Ctrl K</kbd>
+        </button>
         <div className="scope-label">
           <label htmlFor="workspace-select">{t("workspace")}</label>
           <button
@@ -542,6 +573,7 @@ export default function App() {
           {(
             [
               { id: "chat", icon: MessageSquare },
+              { id: "board", icon: Columns3 },
               { id: "history", icon: History },
               { id: "models", icon: Network },
               { id: "discovery", icon: Compass },
@@ -556,7 +588,7 @@ export default function App() {
               }}
             >
               <Icon size={18} />
-              {t(id)}
+              {id === "board" ? workbenchText(locale, "board") : t(id)}
             </button>
           ))}
         </nav>
@@ -599,7 +631,8 @@ export default function App() {
             <span>{workspaceData?.name}</span>
             <ChevronRight size={14} />
             <strong>
-              {projectData?.name ?? t(page === "chat" ? "chat" : page)}
+              {projectData?.name ??
+                (page === "board" ? workbenchText(locale, "board") : t(page))}
             </strong>
           </div>
           <select
@@ -714,8 +747,7 @@ export default function App() {
                                         className="icon-button"
                                         aria-label={t("copy")}
                                         onClick={() =>
-                                          void navigator.clipboard
-                                            .writeText(step.output)
+                                          void copyText(step.output)
                                             .then(() => setNotice(t("copied")))
                                             .catch(handleError)
                                         }
@@ -951,6 +983,18 @@ export default function App() {
                     : t("contextNotice")}
                 </p>
               </div>
+            )}
+            {page === "board" && (
+              <TaskBoard
+                tasks={scoped}
+                providers={state.providers}
+                locale={locale}
+                onOpen={openTask}
+                onCancel={(item) =>
+                  void perform(() => api!.cancelTask(item.id))
+                }
+                onNew={newChat}
+              />
             )}
             {page === "history" && (
               <div className="page-content">
@@ -1587,6 +1631,14 @@ export default function App() {
             </form>
           </section>
         </div>
+      )}
+      {quickSwitch && (
+        <QuickSwitch
+          tasks={scoped}
+          locale={locale}
+          onOpen={openTask}
+          onClose={() => setQuickSwitch(false)}
+        />
       )}
     </div>
   );

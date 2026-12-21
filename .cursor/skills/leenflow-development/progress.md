@@ -1,9 +1,21 @@
 # 灵流研发进度
 
 记录日期：2026-12-21。
-业务代码基线：`a16fb2e`（0.1.1 多轮对话与界面升级），前版 `ff23a67`。
-仓库：`https://github.com/LiGWen/leenflow.git`，分支：`release-0.1.1`（`main` 未改动）。
-阶段：`0.1.1` 开发预览已完成本机验证和安装包构建；远程构建和正式分发验收需分别核实。
+业务代码起点：`5fc5e05`（0.1.1 文档与验证），前版功能 `a16fb2e`；本轮提交以 `git log` 为准。
+仓库：`https://github.com/LiGWen/leenflow.git`，分支：`release-0.1.2`（`main` 和 `release-0.1.1` 未改动）。
+阶段：`0.1.2` 开发预览完成本机验证和安装包构建；远程构建和正式分发验收需分别核实。
+
+## 0.1.2 本轮进展
+
+- 按用户要求创建 release-0.1.2，阅读 Orca 固定修订 `cd607be613de9d45917685d9f023bf8fd6b30143` 的 README、任务看板、生成内容侧栏、快速打开交互逻辑及 MIT 许可。独立实现适合当前权限的交互，没有复制上游代码、资产或引入依赖。详见 `docs/orca-reference.md`。
+- 新增真实状态任务看板：范围过滤、搜索、结束状态筛选、步骤进度、打开与取消；不通过拖拽更改执行状态。
+- 新增 Ctrl+K 快速切换：当前空间/项目内搜索标题、用户消息和模型，方向键/Enter/Esc；最多显示50项，不请求模型。
+- 新增生成内容侧栏：安全文本、复制、原生另存为、Esc、原生模态焦点管理；八语言和主题适配，保留默认折叠卡片。
+- 真实桌面回归发现旧 Clipboard API 被全局权限拒绝，修复全部复制入口为来源校验、限100万字符的只写文本IPC；没有读取剪贴板接口，仍拒绝其他浏览器权限。
+- `npm test` 134 项 / 7 文件通过；typecheck/build/test:desktop/dist:win/test:packaged 通过。新增看板搜索/筛选/取消、快速切换范围与键盘、侧栏焦点/复制/导出取消、八语言新页面、940/1024/1440布局回归。
+- 安装包 `release/LeenFlow-0.1.2-x64-setup.exe` 约118.5MiB；未签名，未上传GitHub Release。运行时audit 0，完整audit 10 moderate构建依赖条目。真实云端与干净系统升级仍待验收。
+- 新工程入口：`src/TaskBoard.tsx`、`task-board.ts`、`QuickSwitch.tsx`、`conversation-search.ts`、`ArtifactDrawer.tsx`、`useModalDialog.ts`；剪贴板验证 `electron/clipboard.ts`。
+- 验证与边界：`docs/validation-0.1.2.md`、`docs/release-0.1.2.md`。下文0.1.1及首版记录保留为历史，不能覆盖本节最新结果。
 
 ## 0.1.1 本轮进展
 

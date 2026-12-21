@@ -1,7 +1,17 @@
 import { Fragment, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Check, ChevronDown, Copy, Download, FileCode2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  FileCode2,
+  PanelRightOpen,
+} from "lucide-react";
+import { copyText } from "./clipboard";
+import ArtifactDrawer from "./ArtifactDrawer";
+import { workbenchText } from "./workbench-i18n";
 import type { Locale } from "../shared/types";
 import { translate } from "./i18n";
 export interface OutputPart {
@@ -62,6 +72,7 @@ function Artifact({
   onError: (e: unknown) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [viewing, setViewing] = useState(false);
   const t = (k: Parameters<typeof translate>[1]) => translate(locale, k);
   return (
     <section className="artifact-card">
@@ -71,17 +82,23 @@ function Artifact({
           <strong>{part.name}</strong>
           <small>
             {t("artifact")} · {part.language} ·{" "}
-            {part.content.split("\n").length}{" "}
-            {locale.startsWith("zh") ? "行" : "lines"}
+            {part.content.split("\n").length} {workbenchText(locale, "lines")}
           </small>
         </div>
         <button
           type="button"
           className="icon-button"
+          aria-label={`${workbenchText(locale, "viewContent")} ${part.name}`}
+          onClick={() => setViewing(true)}
+        >
+          <PanelRightOpen size={16} />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
           aria-label={`${t("copy")} ${part.name}`}
           onClick={() =>
-            void navigator.clipboard
-              .writeText(part.content)
+            void copyText(part.content)
               .then(() => {
                 setCopied(true);
                 onNotice(t("copied"));
@@ -119,6 +136,15 @@ function Artifact({
           <code>{part.content}</code>
         </pre>
       </details>
+      {viewing && (
+        <ArtifactDrawer
+          part={part}
+          locale={locale}
+          onClose={() => setViewing(false)}
+          onNotice={onNotice}
+          onError={onError}
+        />
+      )}
     </section>
   );
 }

@@ -8,9 +8,11 @@ import {
   session,
   shell,
   nativeImage,
+  clipboard,
 } from "electron";
 import { open, writeFile } from "node:fs/promises";
 import { validateArtifact } from "./artifacts";
+import { validateClipboardText } from "./clipboard";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AppStore } from "./store";
@@ -96,6 +98,9 @@ async function initialize(): Promise<void> {
     platform: process.platform,
     secureStorageAvailable: store.secureStorageAvailable(),
   }));
+  handle("clipboard:write-text", (value) =>
+    clipboard.writeText(validateClipboardText(value)),
+  );
   handle("workspace:save", (input) => store.saveWorkspace(input));
   handle("workspace:delete", (value) => store.deleteWorkspace(id(value)));
   handle("project:save", (input) => store.saveProject(input));

@@ -163,6 +163,7 @@ export interface ConnectionResult {
 
 export interface LeenFlowAPI {
   getState(): Promise<AppState>;
+  writeClipboardText(text: string): Promise<void>;
   saveWorkspace(input: { id?: string; name: string }): Promise<Workspace>;
   deleteWorkspace(id: string): Promise<void>;
   saveProject(input: {

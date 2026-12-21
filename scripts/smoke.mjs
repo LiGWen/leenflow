@@ -283,6 +283,89 @@ try {
     await readFile(exportedFile, "utf8"),
     "export const answer = 42;",
   );
+  await artifact
+    .getByRole("button", { name: "侧栏查看 example.ts", exact: true })
+    .click();
+  const drawer = window.getByRole("dialog");
+  await drawer
+    .getByRole("heading", { name: "example.ts", exact: true })
+    .waitFor();
+  assert.equal(
+    await drawer.locator("pre").innerText(),
+    "export const answer = 42;",
+  );
+  assert.ok((await drawer.innerText()).includes("尚未修改"));
+  await drawer.getByRole("button", { name: "复制", exact: true }).click();
+  await drawer.getByRole("status").filter({ hasText: "已复制" }).waitFor();
+  await window.screenshot({
+    path: join(process.cwd(), "release", `ui-${version}-artifact.png`),
+  });
+  assert.equal(
+    await desktop.evaluate(({ clipboard }) => clipboard.readText()),
+    "export const answer = 42;",
+  );
+  await desktop.evaluate(({ dialog }) => {
+    dialog.showSaveDialog = async () => ({ canceled: true });
+  });
+  await drawer.getByRole("button", { name: "另存为…", exact: true }).click();
+  assert.equal(
+    await readFile(exportedFile, "utf8"),
+    "export const answer = 42;",
+  );
+  await drawer.getByRole("button", { name: "关闭", exact: true }).focus();
+  await window.keyboard.press("Shift+Tab");
+  assert.equal(
+    await window.evaluate(() =>
+      Boolean(document.activeElement?.closest("dialog[open]")),
+    ),
+    true,
+  );
+  await window.keyboard.press("Escape");
+  assert.equal(await window.getByRole("dialog").count(), 0);
+  assert.equal(
+    await artifact
+      .getByRole("button", { name: "侧栏查看 example.ts", exact: true })
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await desktop.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  }, exportedFile);
+  const clipboardBoundary = await window.evaluate(async () => {
+    try {
+      await globalThis.leenflow.writeClipboardText({ path: "arbitrary" });
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  assert.equal(clipboardBoundary, true);
+  await artifact
+    .getByRole("button", { name: "复制 example.ts", exact: true })
+    .click();
+  await window.getByRole("status").filter({ hasText: "已复制" }).waitFor();
+  assert.equal(
+    await desktop.evaluate(({ clipboard }) => clipboard.readText()),
+    "export const answer = 42;",
+  );
+  await window
+    .getByRole("button", { name: "侧栏查看 example.ts", exact: true })
+    .first()
+    .focus();
+  await window.keyboard.press("Control+k");
+  assert.equal(await window.getByRole("dialog").count(), 1);
+  const quick = window.getByRole("dialog");
+  await quick.getByRole("combobox").fill("写一段产品介绍");
+  assert.equal(await quick.getByRole("option").count(), 1);
+  await quick.getByRole("combobox").fill("不存在的搜索xyz");
+  assert.equal(await quick.getByRole("option").count(), 0);
+  await quick.getByRole("combobox").fill("产品介绍");
+  await window.keyboard.press("ArrowDown");
+  await window.keyboard.press("Enter");
+  await window
+    .getByRole("heading", { name: "写一段产品介绍", exact: true })
+    .waitFor();
+  assert.equal(await window.getByRole("dialog").count(), 0);
   await window.getByLabel("描述你的任务").fill("请继续解释上一轮的核心修改点");
   await window.getByRole("button", { name: "发送", exact: true }).click();
   await window
@@ -300,6 +383,61 @@ try {
         (m) => m.role === "assistant" && m.content.includes("核心修改点"),
       ),
   );
+  await window.getByRole("button", { name: "任务看板", exact: true }).click();
+  await window
+    .getByRole("heading", { name: "任务看板", exact: true })
+    .waitFor();
+  assert.equal(await window.locator(".task-board-card").count(), 1);
+  await window.getByLabel("搜索任务和模型").fill("不存在的任务xyz");
+  assert.equal(await window.locator(".task-board-card").count(), 0);
+  await window.getByLabel("搜索任务和模型").fill("smoke-model");
+  assert.equal(await window.locator(".task-board-card").count(), 1);
+  await window.getByLabel("结束状态").selectOption("failed");
+  assert.equal(await window.locator(".task-board-card").count(), 0);
+  await window.getByLabel("结束状态").selectOption("all");
+  await window.locator(".board-open").first().click();
+  await window
+    .getByRole("heading", { name: "写一段产品介绍", exact: true })
+    .waitFor();
+  const boardPending = await window.evaluate(async () => {
+    const api = globalThis.leenflow;
+    const provider = (await api.getState()).providers[0];
+    const task = await api.createTask({
+      prompt: "看板取消测试",
+      mode: "confirm",
+      preferredProviderId: provider.id,
+      localOnly: true,
+    });
+    await api.startTask(task.id);
+    return task.id;
+  });
+  await window.getByRole("button", { name: "任务看板", exact: true }).click();
+  await window
+    .getByRole("button", { name: "取消任务 看板取消测试", exact: true })
+    .click();
+  await window.waitForFunction(
+    async (id) =>
+      (await globalThis.leenflow.getState()).tasks.find((t) => t.id === id)
+        ?.status === "cancelled",
+    boardPending,
+  );
+  await window
+    .locator(".board-done .task-board-card")
+    .filter({ hasText: "看板取消测试" })
+    .waitFor();
+  await window.screenshot({
+    path: join(process.cwd(), "release", `ui-${version}-board.png`),
+  });
+  for (const width of [1440, 1024, 940]) {
+    await window.setViewportSize({ width, height: 900 });
+    assert.equal(
+      await window.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      true,
+      `Board overflow at ${width}`,
+    );
+  }
   await window
     .getByRole("button", { name: "新建工作空间", exact: true })
     .click();
@@ -317,6 +455,15 @@ try {
         ?.textContent === "界面工作空间",
   );
   assert.equal(await window.locator(".recent-conversations button").count(), 0);
+  await window.getByRole("button", { name: "快速切换", exact: false }).click();
+  assert.equal(
+    await window.getByRole("dialog").getByRole("option").count(),
+    0,
+    "Quick switch leaked another workspace's conversation",
+  );
+  await window.keyboard.press("Escape");
+  await window.getByRole("button", { name: "任务看板", exact: true }).click();
+  assert.equal(await window.locator(".task-board-card").count(), 0);
   await window.getByRole("button", { name: "新建项目", exact: true }).click();
   await window
     .getByRole("dialog")
@@ -390,7 +537,9 @@ try {
   assert.ok(
     await window
       .evaluate(() => globalThis.leenflow.getState())
-      .then((s) => s.settings.theme === "custom" && !s.settings.backgroundImage),
+      .then(
+        (s) => s.settings.theme === "custom" && !s.settings.backgroundImage,
+      ),
   );
   await desktop.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({
@@ -404,7 +553,12 @@ try {
   await window.waitForFunction(
     () => document.documentElement.dataset.theme === "custom",
   );
-  await window.waitForFunction(() => document.querySelector('.lf-app')?.getAttribute('style')?.includes('data:image/jpeg;base64,'));
+  await window.waitForFunction(() =>
+    document
+      .querySelector(".lf-app")
+      ?.getAttribute("style")
+      ?.includes("data:image/jpeg;base64,"),
+  );
   assert.ok(
     (await window.locator(".lf-app").getAttribute("style")).includes(
       "data:image/jpeg;base64,",
@@ -431,6 +585,14 @@ try {
       locale,
     );
     await window.getByRole("heading", { name: label, exact: true }).waitFor();
+    await window.locator(".lf-sidebar nav button").nth(1).click();
+    await window.locator(".task-board-page h1").waitFor();
+    assert.equal(await window.locator(".board-lane").count(), 4);
+    await window.keyboard.press("Control+k");
+    await window.getByRole("dialog").getByRole("combobox").waitFor();
+    await window.keyboard.press("Escape");
+    await window.locator(".lf-sidebar footer button").click();
+    await window.getByRole("heading", { name: label, exact: true }).waitFor();
     assert.ok(await window.locator(".lf-sidebar").innerText());
     assert.equal(
       await window.evaluate(
@@ -449,7 +611,7 @@ try {
   assert.equal(await window.getByRole("dialog").count(), 0);
   await window.getByRole("button", { name: "新建对话", exact: true }).click();
   await window.screenshot({
-    path: join(process.cwd(), "release", "ui-0.1.1-default.png"),
+    path: join(process.cwd(), "release", `ui-${version}-default.png`),
   });
   for (const width of [1440, 1024, 940]) {
     await window.setViewportSize({ width, height: 900 });
@@ -468,7 +630,7 @@ try {
   assert.equal(config.contextIsolation, true);
   assert.equal(config.nodeIntegration, false);
   console.log(
-    "PASS: real Electron sandbox/preload, approval, incremental SSE, multi-turn context, workspace/project UI, collapsed artifacts/export/cancel, local background, nine appearances, eight languages and layout",
+    "PASS: Electron sandbox/preload, approval/SSE/context, scope CRUD, task board search/filter/cancel, Ctrl+K keyboard/scope isolation, artifact drawer/focus/copy/export, clipboard validation, background, nine appearances, eight languages and layout",
   );
   console.log(JSON.stringify(info));
 } finally {

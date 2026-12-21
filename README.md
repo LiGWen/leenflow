@@ -2,14 +2,16 @@
 
 **说出想法，让 AI 协助完成。** 面向普通用户的多模型 Windows 桌面工作台。
 
-> 当前版本：0.1.1 开发预览。支持多轮流式对话、工作空间/项目、结构化输出和个性化外观；仍是文本工作台，不是能无限制操作电脑的完整开发环境。版本详情见 [0.1.1 更新记录](docs/release-0.1.1.md)。
+> 当前版本：0.1.2 开发预览。在多轮对话基础上新增任务状态看板、范围内快速查找和生成内容侧栏；仍是文本工作台，不是能无限制操作电脑的完整开发环境。版本详情见 [0.1.2 更新记录](docs/release-0.1.2.md)。
 
 详细更新见 [版本更新记录](CHANGELOG.md)。
 
 ## 已实现
 
 - 多轮流式对话、工作空间与项目分类、分步进度、任务记录和取消。
-- Markdown 输出与折叠代码/文件卡片，支持复制和用户选择路径导出；生成内容不等于已修改文件。
+- 任务状态看板：查看待处理、需确认、进行中和已结束任务；支持筛选、打开和取消，不能通过拖拽伪造执行状态。
+- `Ctrl+K` 快速查找当前工作空间/项目中的对话，支持键盘选择；本地搜索不会调用模型。
+- Markdown 输出与折叠代码/文件卡片，支持独立侧栏查看、复制和用户选择路径导出；生成内容不等于已修改文件。
 - 简体/繁体中文、英语、日语、韩语、西班牙语、法语、德语，八套内置主题及自定义本机图片背景。
 - 模型连接：OpenAI 兼容 Chat Completions、Anthropic Messages、Gemini GenerateContent。各服务必须支持 SSE 流式响应。
 - 自动模式：在所选连接范围内连续执行；逐步确认：每次调用模型前暂停，可以更换模型。
@@ -41,7 +43,7 @@ npm run test:desktop
 npm run dist:win
 ```
 
-安装程序输出到 `release/LeenFlow-0.1.1-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
+安装程序输出到 `release/LeenFlow-0.1.2-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
 
 目前未配置代码签名证书，Windows SmartScreen 可能提示未知发布者。正式发行前应使用自己的签名证书签名，禁止通过关闭系统安全保护解决。
 

@@ -9,6 +9,8 @@ import type {
 
 const api: LeenFlowAPI = {
   getState: () => ipcRenderer.invoke("app:state"),
+  writeClipboardText: (text) =>
+    ipcRenderer.invoke("clipboard:write-text", text),
   saveWorkspace: (input) => ipcRenderer.invoke("workspace:save", input),
   deleteWorkspace: (id) => ipcRenderer.invoke("workspace:delete", id),
   saveProject: (input) => ipcRenderer.invoke("project:save", input),
