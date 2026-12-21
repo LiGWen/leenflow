@@ -1,5 +1,11 @@
 import { isIP } from "node:net";
-import type { ProviderInput, Settings, TaskInput } from "../shared/types";
+import {
+  LOCALES,
+  THEMES,
+  type ProviderInput,
+  type Settings,
+  type TaskInput,
+} from "../shared/types";
 
 export function isLoopbackUrl(raw: string): boolean {
   try {
@@ -89,11 +95,32 @@ export function validateSettings(value: Partial<Settings>): Partial<Settings> {
       throw new Error("默认模型无效。");
     result.preferredProviderId = value.preferredProviderId;
   }
+  for (const key of ["locale", "theme"] as const) {
+    if (value[key] !== undefined) {
+      const choices: readonly string[] = key === "locale" ? LOCALES : THEMES;
+      if (typeof value[key] !== "string" || !choices.includes(value[key]!))
+        throw new Error(`${key} 设置无效。`);
+      (result as Record<string, unknown>)[key] = value[key];
+    }
+  }
+  if (value.backgroundImage !== undefined) {
+    if (
+      typeof value.backgroundImage !== "string" ||
+      value.backgroundImage.length > 8_000_000 ||
+      (value.backgroundImage !== "" &&
+        !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(
+          value.backgroundImage,
+        ))
+    )
+      throw new Error("背景图片格式无效。");
+    result.backgroundImage = value.backgroundImage;
+  }
   return result;
 }
 
 export function validateTaskInput(value: TaskInput): TaskInput {
-  if (!value || typeof value !== "object") throw new Error("任务参数无效。");
+  if (typeof value !== "object" || !value || Array.isArray(value))
+    throw new Error("任务参数无效。");
   if (value.mode !== "auto" && value.mode !== "confirm")
     throw new Error("执行模式无效。");
   if (
@@ -102,7 +129,21 @@ export function validateTaskInput(value: TaskInput): TaskInput {
   )
     throw new Error("任务设置无效。");
   if (value.preferredProviderId.length > 100) throw new Error("模型 ID 过长。");
+  if (
+    value.locale !== undefined &&
+    !(LOCALES as readonly string[]).includes(value.locale)
+  )
+    throw new Error("语言无效。");
   return {
+    workspaceId:
+      value.workspaceId === undefined
+        ? undefined
+        : text(value.workspaceId, "工作空间", 100),
+    projectId:
+      value.projectId === undefined || value.projectId === ""
+        ? undefined
+        : text(value.projectId, "项目", 100),
+    locale: value.locale,
     prompt: text(value.prompt, "任务内容", 24000),
     mode: value.mode,
     localOnly: value.localOnly,

@@ -1,9 +1,12 @@
 import { _electron as electron } from "playwright-core";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, rm, stat, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 
+const { version } = JSON.parse(
+  await readFile(new URL("../package.json", import.meta.url), "utf8"),
+);
 const executablePath = join(
   process.cwd(),
   "release",
@@ -22,7 +25,7 @@ try {
   const window = await app.firstWindow();
   await window.waitForFunction(() => Boolean(globalThis.leenflow));
   const state = await window.evaluate(() => globalThis.leenflow.getState());
-  assert.equal(state.version, "0.1.0");
+  assert.equal(state.version, version);
   await window
     .getByRole("heading", { name: "你好，今天想完成什么？", exact: true })
     .waitFor();
@@ -36,7 +39,7 @@ try {
   await window.getByRole("button", { name: "开始发现", exact: true }).click();
   await window.getByText("Ollama", { exact: true }).waitFor();
   const installer = await stat(
-    join(process.cwd(), "release", "LeenFlow-0.1.0-x64-setup.exe"),
+    join(process.cwd(), "release", `LeenFlow-${version}-x64-setup.exe`),
   );
   assert.ok(installer.size > 10_000_000);
   console.log(

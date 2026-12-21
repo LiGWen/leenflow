@@ -7,7 +7,10 @@ import {
   safeStorage,
   session,
   shell,
+  nativeImage,
 } from "electron";
+import { open, writeFile } from "node:fs/promises";
+import { validateArtifact } from "./artifacts";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AppStore } from "./store";
@@ -84,6 +87,8 @@ async function initialize(): Promise<void> {
     });
   const id = (value: unknown) => text(value, "ID", 100);
   handle("app:state", () => ({
+    workspaces: store.workspaces(),
+    projects: store.projects(),
     providers: store.providers(),
     settings: store.settings(),
     tasks: store.tasks(),
@@ -91,6 +96,92 @@ async function initialize(): Promise<void> {
     platform: process.platform,
     secureStorageAvailable: store.secureStorageAvailable(),
   }));
+  handle("workspace:save", (input) => store.saveWorkspace(input));
+  handle("workspace:delete", (value) => store.deleteWorkspace(id(value)));
+  handle("project:save", (input) => store.saveProject(input));
+  handle("project:delete", (value) => store.deleteProject(id(value)));
+  let choosingImage = false;
+  handle("appearance:background", async () => {
+    if (choosingImage) return null;
+    choosingImage = true;
+    try {
+      const result = await dialog.showOpenDialog(mainWindow!, {
+        title: "Select background image / 选择背景图片",
+        properties: ["openFile"],
+        filters: [
+          { name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] },
+        ],
+      });
+      if (result.canceled || !result.filePaths[0]) return null;
+      const file = await open(result.filePaths[0], "r");
+      let bytes: Buffer;
+      try {
+        const stat = await file.stat();
+        if (!stat.isFile() || stat.size > 6_000_000)
+          throw new Error("请选择小于 6 MB 的图片。");
+        bytes = Buffer.alloc(stat.size);
+        let offset = 0;
+        while (offset < bytes.length) {
+          const read = await file.read(
+            bytes,
+            offset,
+            bytes.length - offset,
+            offset,
+          );
+          if (!read.bytesRead) break;
+          offset += read.bytesRead;
+        }
+        bytes = bytes.subarray(0, offset);
+      } finally {
+        await file.close();
+      }
+      const isPng = bytes
+        .subarray(0, 8)
+        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      const isJpeg =
+        bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const isWebp =
+        bytes.toString("ascii", 0, 4) === "RIFF" &&
+        bytes.toString("ascii", 8, 12) === "WEBP";
+      if (!isPng && !isJpeg && !isWebp)
+        throw new Error("仅支持 PNG、JPEG 或 WebP 图片。");
+      const image = nativeImage.createFromBuffer(bytes);
+      if (image.isEmpty()) throw new Error("无法读取图片。");
+      const size = image.getSize();
+      if (size.width > 16_384 || size.height > 16_384)
+        throw new Error("图片尺寸过大。");
+      const resized =
+        size.width > 2560 || size.height > 2560
+          ? image.resize(
+              size.width >= size.height ? { width: 2560 } : { height: 2560 },
+            )
+          : image;
+      return `data:image/jpeg;base64,${resized.toJPEG(85).toString("base64")}`;
+    } finally {
+      choosingImage = false;
+    }
+  });
+  let exporting = false;
+  handle("artifact:export", async (input) => {
+    const artifact = validateArtifact(input);
+    if (exporting) throw new Error("请先完成当前保存。");
+    exporting = true;
+    try {
+      const result = await dialog.showSaveDialog(mainWindow!, {
+        title: "Save generated content / 保存生成内容",
+        defaultPath: artifact.name,
+        buttonLabel: "Save / 保存",
+      });
+      if (result.canceled || !result.filePath) return false;
+      await writeFile(result.filePath, artifact.content, {
+        encoding: "utf8",
+        flush: true,
+      });
+      return true;
+    } finally {
+      exporting = false;
+    }
+  });
   handle("provider:save", (input) => store.saveProvider(input));
   handle("provider:delete", (value) => store.deleteProvider(id(value)));
   handle("provider:test", (value) => {
@@ -106,6 +197,7 @@ async function initialize(): Promise<void> {
     return discovering;
   });
   handle("task:create", (input) => engine!.create(input));
+  handle("task:continue", (value, input) => engine!.continue(id(value), input));
   handle("task:start", (value) => engine!.start(id(value)));
   handle("task:approve", (value, providerId) =>
     engine!.approve(

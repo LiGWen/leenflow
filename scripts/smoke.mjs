@@ -1,12 +1,17 @@
 import { _electron as electron } from "playwright-core";
 import { createServer } from "node:http";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import sharp from "sharp";
 
 // Real Electron renderer + preload + IPC + local HTTP SSE, without external AI calls.
 const profile = await mkdtemp(join(tmpdir(), "leenflow-smoke-"));
+const { version } = JSON.parse(
+  await readFile(new URL("../package.json", import.meta.url), "utf8"),
+);
+const requests = [];
 const server = createServer((request, response) => {
   if (request.url === "/v1/models") {
     response.writeHead(200, { "Content-Type": "application/json" });
@@ -14,13 +19,22 @@ const server = createServer((request, response) => {
     return;
   }
   if (request.url === "/v1/chat/completions" && request.method === "POST") {
-    request.resume();
+    let body = "";
+    request.on("data", (chunk) => {
+      body += chunk;
+    });
     request.on("end", () => {
+      requests.push(JSON.parse(body));
       response.writeHead(200, { "Content-Type": "text/event-stream" });
       response.write(
-        `data: ${JSON.stringify({ choices: [{ delta: { content: "灵流桌面端集成测试成功。" } }] })}\n\n`,
+        `data: ${JSON.stringify({ choices: [{ delta: { content: "灵流桌面端集成测试" } }] })}\n\n`,
       );
-      response.end("data: [DONE]\n\n");
+      setTimeout(() => {
+        response.write(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: "成功。\n\n核心修改点：生成示例文件。\n\n```typescript filename=example.ts\nexport const answer = 42;\n```" } }] })}\n\n`,
+        );
+        response.end("data: [DONE]\n\n");
+      }, 220);
     });
     return;
   }
@@ -50,8 +64,64 @@ try {
       nodeExposed: typeof globalThis.require !== "undefined",
     };
   });
-  assert.equal(info.version, "0.1.0");
+  assert.equal(info.version, version);
   assert.equal(info.nodeExposed, false);
+  const backgroundFile = join(profile, "background.png");
+  const exportedFile = join(profile, "exported.txt");
+  await writeFile(
+    backgroundFile,
+    await sharp({
+      create: { width: 16, height: 16, channels: 3, background: "#678888" },
+    })
+      .png()
+      .toBuffer(),
+  );
+  await desktop.evaluate(
+    ({ dialog }, paths) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [paths.backgroundFile],
+      });
+      dialog.showSaveDialog = async () => ({
+        canceled: false,
+        filePath: paths.exportedFile,
+      });
+    },
+    { backgroundFile, exportedFile },
+  );
+  const imageCheck = await window.evaluate(async () => {
+    const api = globalThis.leenflow;
+    const image = await api.chooseBackground();
+    if (!image?.startsWith("data:image/jpeg;base64,"))
+      throw new Error("Image reencoding failed");
+    await api.updateSettings({ backgroundImage: image, theme: "custom" });
+    const saved = await api.exportArtifact({
+      name: "../../example.txt",
+      content: "Generated export test",
+    });
+    await api.updateSettings({ theme: "default", backgroundImage: "" });
+    return { saved, theme: (await api.getState()).settings.theme };
+  });
+  assert.equal(imageCheck.saved, true);
+  assert.equal(imageCheck.theme, "default");
+  assert.equal(await readFile(exportedFile, "utf8"), "Generated export test");
+  await desktop.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
+    dialog.showSaveDialog = async () => ({ canceled: true });
+  });
+  const canceled = await window.evaluate(async () => ({
+    image: await globalThis.leenflow.chooseBackground(),
+    saved: await globalThis.leenflow.exportArtifact({
+      name: "cancel.txt",
+      content: "Must not overwrite",
+    }),
+  }));
+  assert.equal(canceled.image, null);
+  assert.equal(canceled.saved, false);
+  assert.equal(await readFile(exportedFile, "utf8"), "Generated export test");
+  await desktop.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  }, exportedFile);
   const result = await window.evaluate(async (url) => {
     const api = globalThis.leenflow;
     const provider = await api.saveProvider({
@@ -92,12 +162,77 @@ try {
         }
       });
     });
+    const waitForTask = (taskId) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          unsubscribe();
+          reject(new Error("Task timeout"));
+        }, 10000);
+        const unsubscribe = api.onTaskUpdated((update) => {
+          if (
+            update.id === taskId &&
+            ["completed", "failed"].includes(update.status)
+          ) {
+            clearTimeout(timer);
+            unsubscribe();
+            resolve(update);
+          }
+        });
+      });
+    const followUp = await api.continueTask(task.id, {
+      prompt: "请根据刚才的回答继续解释",
+      mode: "confirm",
+      preferredProviderId: provider.id,
+      localOnly: true,
+    });
+    if (followUp.turns.length !== 1)
+      throw new Error("Conversation history missing");
+    await api.startTask(task.id);
+    const followAwaiting = (await api.getState()).tasks.find(
+      (t) => t.id === task.id,
+    );
+    if (followAwaiting.status !== "awaiting-approval")
+      throw new Error("Follow-up confirmation missing");
+    const waiting = waitForTask(task.id);
+    await api.approveStep(task.id);
+    const continued = await waiting;
+    const workspace = await api.saveWorkspace({ name: "Smoke workspace" });
+    const project = await api.saveProject({
+      workspaceId: workspace.id,
+      name: "Smoke project",
+      description: "Isolated test",
+    });
+    const scoped = await api.createTask({
+      prompt: "hello",
+      mode: "confirm",
+      preferredProviderId: provider.id,
+      localOnly: true,
+      workspaceId: workspace.id,
+      projectId: project.id,
+    });
+    if (scoped.projectId !== project.id) throw new Error("Task scope missing");
+    await api.cancelTask(scoped.id);
+    await api.deleteWorkspace(workspace.id);
+    if (!(await api.getState()).tasks.some((t) => t.id === task.id))
+      throw new Error("Cross-workspace history deleted");
     await api.deleteProvider(provider.id);
     await api.deleteTask(task.id);
-    return finished;
+    return continued;
   }, `http://127.0.0.1:${port}/v1`);
   assert.equal(result.status, "completed", result.error);
-  assert.equal(result.steps[0].output, "灵流桌面端集成测试成功。");
+  assert.ok(result.steps[0].output.includes("灵流桌面端集成测试成功。"));
+  assert.equal(result.turns.length, 1);
+  assert.ok(
+    requests[1].messages.some(
+      (m) =>
+        m.role === "assistant" && m.content.includes("灵流桌面端集成测试成功"),
+    ),
+  );
+  assert.ok(
+    requests[1].messages.some(
+      (m) => m.role === "user" && m.content.includes("用一句话介绍灵流"),
+    ),
+  );
   const layout = await window.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     width: innerWidth,
@@ -116,11 +251,9 @@ try {
     .waitFor();
   await window.getByRole("button", { name: "测试连接", exact: true }).click();
   await window.getByRole("status").filter({ hasText: "连接成功" }).waitFor();
-  await window
-    .getByRole("button", { name: "发起新任务", exact: false })
-    .click();
+  await window.getByRole("button", { name: "新建对话", exact: true }).click();
   await window.getByLabel("描述你的任务").fill("写一段产品介绍");
-  await window.getByRole("button", { name: "开始任务", exact: true }).click();
+  await window.getByRole("button", { name: "发送", exact: true }).click();
   await window
     .getByRole("button", { name: "确认并执行这一步", exact: true })
     .waitFor();
@@ -131,6 +264,193 @@ try {
     .locator(".step-output")
     .filter({ hasText: "灵流桌面端集成测试成功。" })
     .waitFor();
+  await window.waitForFunction(() =>
+    document.querySelector(".status.completed"),
+  );
+  const artifact = window.locator(".artifact-card").first();
+  await artifact.waitFor();
+  assert.equal(await artifact.locator("details").getAttribute("open"), null);
+  await artifact.locator("summary").click();
+  assert.equal(
+    await artifact.locator("pre").innerText(),
+    "export const answer = 42;",
+  );
+  await artifact
+    .getByRole("button", { name: "另存为… example.ts", exact: true })
+    .click();
+  await window.getByRole("status").filter({ hasText: "文件已保存" }).waitFor();
+  assert.equal(
+    await readFile(exportedFile, "utf8"),
+    "export const answer = 42;",
+  );
+  await window.getByLabel("描述你的任务").fill("请继续解释上一轮的核心修改点");
+  await window.getByRole("button", { name: "发送", exact: true }).click();
+  await window
+    .getByRole("button", { name: "确认并执行这一步", exact: true })
+    .click();
+  await window.waitForFunction(
+    () =>
+      document.querySelectorAll(".conversation-round").length === 2 &&
+      document.querySelector(".status.completed"),
+  );
+  assert.ok(
+    requests
+      .at(-1)
+      .messages.some(
+        (m) => m.role === "assistant" && m.content.includes("核心修改点"),
+      ),
+  );
+  await window
+    .getByRole("button", { name: "新建工作空间", exact: true })
+    .click();
+  await window
+    .getByRole("dialog")
+    .getByLabel("名称", { exact: true })
+    .fill("界面工作空间");
+  await window
+    .getByRole("dialog")
+    .getByRole("button", { name: "保存", exact: true })
+    .click();
+  await window.waitForFunction(
+    () =>
+      document.querySelector("#workspace-select")?.selectedOptions[0]
+        ?.textContent === "界面工作空间",
+  );
+  assert.equal(await window.locator(".recent-conversations button").count(), 0);
+  await window.getByRole("button", { name: "新建项目", exact: true }).click();
+  await window
+    .getByRole("dialog")
+    .getByLabel("名称", { exact: true })
+    .fill("示例项目");
+  await window
+    .getByRole("dialog")
+    .getByLabel("描述", { exact: true })
+    .fill("仅用于分类，不读取本机目录");
+  await window
+    .getByRole("dialog")
+    .getByRole("button", { name: "保存", exact: true })
+    .click();
+  await window.getByRole("button", { name: "示例项目", exact: true }).waitFor();
+  await window
+    .getByRole("button", { name: "重命名 示例项目", exact: true })
+    .click();
+  await window
+    .getByRole("dialog")
+    .getByLabel("名称", { exact: true })
+    .fill("重命名项目");
+  await window
+    .getByRole("dialog")
+    .getByRole("button", { name: "保存", exact: true })
+    .click();
+  await window
+    .getByRole("button", { name: "重命名项目", exact: true })
+    .waitFor();
+  const originalWorkspace = await window.evaluate(
+    async () => (await globalThis.leenflow.getState()).workspaces[0].id,
+  );
+  await window.locator("#workspace-select").selectOption(originalWorkspace);
+  await window
+    .getByRole("button", { name: "设置", exact: false })
+    .last()
+    .click();
+  const themeNames = [
+    "默认",
+    "炫黑",
+    "科技",
+    "可爱",
+    "清新",
+    "炫酷",
+    "黑金",
+    "护眼",
+    "自定义图片",
+  ];
+  const themeIds = [
+    "default",
+    "dark",
+    "technology",
+    "cute",
+    "fresh",
+    "cool",
+    "black-gold",
+    "eye-care",
+    "custom",
+  ];
+  for (let i = 0; i < themeNames.length; i++) {
+    await window
+      .getByRole("button", { name: themeNames[i], exact: true })
+      .click();
+    await window.waitForFunction(
+      (theme) => document.documentElement.dataset.theme === theme,
+      themeIds[i],
+    );
+  }
+  await window
+    .getByRole("button", { name: "选择本机图片", exact: true })
+    .click();
+  assert.ok(
+    await window
+      .evaluate(() => globalThis.leenflow.getState())
+      .then((s) => s.settings.theme === "custom" && !s.settings.backgroundImage),
+  );
+  await desktop.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [path],
+    });
+  }, backgroundFile);
+  await window
+    .getByRole("button", { name: "选择本机图片", exact: true })
+    .click();
+  await window.waitForFunction(
+    () => document.documentElement.dataset.theme === "custom",
+  );
+  await window.waitForFunction(() => document.querySelector('.lf-app')?.getAttribute('style')?.includes('data:image/jpeg;base64,'));
+  assert.ok(
+    (await window.locator(".lf-app").getAttribute("style")).includes(
+      "data:image/jpeg;base64,",
+    ),
+  );
+  await window.getByRole("button", { name: "清除图片", exact: true }).click();
+  await window.waitForFunction(
+    () => document.documentElement.dataset.theme === "default",
+  );
+  const languageTests = [
+    ["en", "Settings"],
+    ["ja", "設定"],
+    ["ko", "설정"],
+    ["es", "Ajustes"],
+    ["fr", "Paramètres"],
+    ["de", "Einstellungen"],
+    ["zh-TW", "設定"],
+    ["zh-CN", "设置"],
+  ];
+  for (const [locale, label] of languageTests) {
+    await window.locator(".lf-topbar select").selectOption(locale);
+    await window.waitForFunction(
+      (language) => document.documentElement.lang === language,
+      locale,
+    );
+    await window.getByRole("heading", { name: label, exact: true }).waitFor();
+    assert.ok(await window.locator(".lf-sidebar").innerText());
+    assert.equal(
+      await window.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      true,
+      `Language overflow ${locale}`,
+    );
+  }
+  await window.getByRole("button", { name: "默认", exact: true }).click();
+  await window
+    .getByRole("button", { name: "新建工作空间", exact: true })
+    .click();
+  await window.getByRole("dialog").waitFor();
+  await window.keyboard.press("Escape");
+  assert.equal(await window.getByRole("dialog").count(), 0);
+  await window.getByRole("button", { name: "新建对话", exact: true }).click();
+  await window.screenshot({
+    path: join(process.cwd(), "release", "ui-0.1.1-default.png"),
+  });
   for (const width of [1440, 1024, 940]) {
     await window.setViewportSize({ width, height: 900 });
     assert.equal(
@@ -148,7 +468,7 @@ try {
   assert.equal(config.contextIsolation, true);
   assert.equal(config.nodeIntegration, false);
   console.log(
-    "PASS: real Electron startup, sandbox, preload IPC, model test, approval gate, local SSE completion, cleanup, layout",
+    "PASS: real Electron sandbox/preload, approval, incremental SSE, multi-turn context, workspace/project UI, collapsed artifacts/export/cancel, local background, nine appearances, eight languages and layout",
   );
   console.log(JSON.stringify(info));
 } finally {

@@ -37,11 +37,57 @@ export interface ProviderInput {
   enabled: boolean;
 }
 
+export const LOCALES = [
+  "zh-CN",
+  "zh-TW",
+  "en",
+  "ja",
+  "ko",
+  "es",
+  "fr",
+  "de",
+] as const;
+export type Locale = (typeof LOCALES)[number];
+export const THEMES = [
+  "default",
+  "dark",
+  "technology",
+  "cute",
+  "fresh",
+  "cool",
+  "black-gold",
+  "eye-care",
+  "custom",
+] as const;
+export type Theme = (typeof THEMES)[number];
+export interface Workspace {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+export interface Project {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string;
+  createdAt: string;
+}
+export interface ConversationTurn {
+  id: string;
+  prompt: string;
+  steps: TaskStep[];
+  status: TaskStatus;
+  createdAt: string;
+}
+
 export interface Settings {
   executionMode: ExecutionMode;
   localOnly: boolean;
   preferredProviderId: string;
   persistHistory: boolean;
+  locale: Locale;
+  theme: Theme;
+  backgroundImage: string;
 }
 
 export interface TaskStep {
@@ -62,6 +108,10 @@ export interface TaskStep {
 }
 
 export interface AgentTask {
+  workspaceId?: string;
+  projectId?: string;
+  locale?: Locale;
+  turns?: ConversationTurn[];
   id: string;
   title: string;
   prompt: string;
@@ -75,6 +125,9 @@ export interface AgentTask {
 }
 
 export interface TaskInput {
+  workspaceId?: string;
+  projectId?: string;
+  locale?: Locale;
   prompt: string;
   mode: ExecutionMode;
   preferredProviderId: string;
@@ -92,6 +145,8 @@ export interface DiscoveryItem {
 }
 
 export interface AppState {
+  workspaces: Workspace[];
+  projects: Project[];
   providers: Provider[];
   settings: Settings;
   tasks: AgentTask[];
@@ -108,6 +163,18 @@ export interface ConnectionResult {
 
 export interface LeenFlowAPI {
   getState(): Promise<AppState>;
+  saveWorkspace(input: { id?: string; name: string }): Promise<Workspace>;
+  deleteWorkspace(id: string): Promise<void>;
+  saveProject(input: {
+    id?: string;
+    workspaceId: string;
+    name: string;
+    description: string;
+  }): Promise<Project>;
+  deleteProject(id: string): Promise<void>;
+  continueTask(id: string, input: TaskInput): Promise<AgentTask>;
+  chooseBackground(): Promise<string | null>;
+  exportArtifact(input: { name: string; content: string }): Promise<boolean>;
   saveProvider(input: ProviderInput): Promise<Provider>;
   deleteProvider(id: string): Promise<void>;
   testProvider(id: string): Promise<ConnectionResult>;

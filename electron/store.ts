@@ -12,18 +12,24 @@ import type {
   Provider,
   ProviderInput,
   Settings,
+  Workspace,
+  Project,
+  TaskInput,
 } from "../shared/types";
 import {
   isLoopbackUrl,
   validateProvider,
   validateSettings,
+  text,
 } from "./validation";
 
 interface StoredProvider extends Provider {
   encryptedKey?: string;
 }
 interface StoreData {
-  version: 1;
+  version: 2;
+  workspaces: Workspace[];
+  projects: Project[];
   providers: StoredProvider[];
   settings: Settings;
   tasks: AgentTask[];
@@ -38,6 +44,9 @@ const defaults: Settings = {
   localOnly: false,
   preferredProviderId: "",
   persistHistory: false,
+  locale: "zh-CN",
+  theme: "default",
+  backgroundImage: "",
 };
 
 export class AppStore {
@@ -50,7 +59,15 @@ export class AppStore {
     mkdirSync(directory, { recursive: true });
     this.file = join(directory, "leenflow.json");
     this.data = {
-      version: 1,
+      version: 2,
+      workspaces: [
+        {
+          id: "default",
+          name: "Personal",
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      projects: [],
       providers: [],
       settings: { ...defaults },
       tasks: [],
@@ -59,12 +76,43 @@ export class AppStore {
       try {
         const parsed = JSON.parse(readFileSync(this.file, "utf8")) as StoreData;
         if (
-          parsed.version !== 1 ||
+          ![1, 2].includes(Number(parsed.version)) ||
           !Array.isArray(parsed.providers) ||
           !Array.isArray(parsed.tasks)
         )
           throw new Error("配置结构无效");
-        this.data = parsed;
+        const defaultWorkspaces = this.data.workspaces;
+        this.data = {
+          ...parsed,
+          version: 2,
+          workspaces: parsed.workspaces ?? defaultWorkspaces,
+          projects: parsed.projects ?? [],
+        };
+        if (
+          !Array.isArray(this.data.workspaces) ||
+          !this.data.workspaces.length ||
+          !Array.isArray(this.data.projects)
+        )
+          throw new Error("工作空间数据无效");
+        this.data.workspaces.forEach((w) => {
+          text(w.id, "工作空间 ID", 100);
+          text(w.name, "工作空间名称", 80);
+        });
+        this.data.projects.forEach((p) => {
+          text(p.id, "项目 ID", 100);
+          text(p.name, "项目名称", 80);
+          if (!this.data.workspaces.some((w) => w.id === p.workspaceId))
+            throw new Error("项目归属无效");
+        });
+        if (
+          this.data.workspaces.length > 50 ||
+          this.data.projects.length > 300 ||
+          new Set(this.data.workspaces.map((w) => w.id)).size !==
+            this.data.workspaces.length ||
+          new Set(this.data.projects.map((p) => p.id)).size !==
+            this.data.projects.length
+        )
+          throw new Error("工作空间或项目重复或超出限制");
         this.data.settings = {
           ...defaults,
           ...validateSettings(parsed.settings),
@@ -85,7 +133,34 @@ export class AppStore {
         });
         this.data.tasks = this.data.settings.persistHistory
           ? parsed.tasks.slice(0, 100).map((task) => {
-              if (["running", "awaiting-approval"].includes(task.status)) {
+              task.workspaceId ??= this.data.workspaces[0].id;
+              if (
+                !this.data.workspaces.some((w) => w.id === task.workspaceId) ||
+                (task.projectId &&
+                  !this.data.projects.some(
+                    (p) =>
+                      p.id === task.projectId &&
+                      p.workspaceId === task.workspaceId,
+                  ))
+              )
+                throw new Error("任务归属无效");
+              if (!Array.isArray(task.steps) || typeof task.prompt !== "string")
+                throw new Error("任务结构无效");
+              if (task.locale) validateSettings({ locale: task.locale });
+              task.turns ??= [];
+              if (
+                !Array.isArray(task.turns) ||
+                task.turns.length > 49 ||
+                task.turns.some(
+                  (turn) =>
+                    !Array.isArray(turn.steps) ||
+                    typeof turn.prompt !== "string",
+                )
+              )
+                throw new Error("对话结构无效");
+              if (
+                ["ready", "running", "awaiting-approval"].includes(task.status)
+              ) {
                 task.status = "cancelled";
                 task.error =
                   "上次退出时任务未完成，未自动重发请求。请创建新任务重试。";
@@ -103,6 +178,111 @@ export class AppStore {
         );
       }
     }
+  }
+  workspaces(): Workspace[] {
+    return structuredClone(this.data.workspaces);
+  }
+  projects(): Project[] {
+    return structuredClone(this.data.projects);
+  }
+  private scopeHasActive(workspaceId: string, projectId?: string): boolean {
+    return this.data.tasks.some(
+      (t) =>
+        t.workspaceId === workspaceId &&
+        (!projectId || t.projectId === projectId) &&
+        ["ready", "running", "awaiting-approval"].includes(t.status),
+    );
+  }
+  saveWorkspace(input: { id?: string; name: string }): Workspace {
+    if (!input || typeof input !== "object")
+      throw new Error("工作空间参数无效。");
+    const name = text(input.name, "工作空间名称", 80);
+    const old = input.id
+      ? this.data.workspaces.find((w) => w.id === input.id)
+      : undefined;
+    if (input.id && !old) throw new Error("工作空间不存在。");
+    if (!old && this.data.workspaces.length >= 50)
+      throw new Error("最多 50 个工作空间。");
+    const workspace = {
+      id: old?.id ?? randomUUID(),
+      name,
+      createdAt: old?.createdAt ?? new Date().toISOString(),
+    };
+    this.data.workspaces = old
+      ? this.data.workspaces.map((w) => (w.id === old.id ? workspace : w))
+      : [...this.data.workspaces, workspace];
+    this.persist();
+    return structuredClone(workspace);
+  }
+  deleteWorkspace(id: string): void {
+    if (!this.data.workspaces.some((w) => w.id === id))
+      throw new Error("工作空间不存在。");
+    if (this.data.workspaces.length <= 1)
+      throw new Error("至少保留一个工作空间。");
+    if (this.scopeHasActive(id))
+      throw new Error("请先取消工作空间中的活动任务。");
+    this.data.workspaces = this.data.workspaces.filter((w) => w.id !== id);
+    this.data.projects = this.data.projects.filter((p) => p.workspaceId !== id);
+    this.data.tasks = this.data.tasks.filter((t) => t.workspaceId !== id);
+    this.persist();
+  }
+  saveProject(input: {
+    id?: string;
+    workspaceId: string;
+    name: string;
+    description: string;
+  }): Project {
+    if (!input || typeof input !== "object") throw new Error("项目参数无效。");
+    if (!this.data.workspaces.some((w) => w.id === input.workspaceId))
+      throw new Error("工作空间不存在。");
+    const name = text(input.name, "项目名称", 80);
+    if (
+      typeof input.description !== "string" ||
+      input.description.length > 2000
+    )
+      throw new Error("项目描述无效。");
+    const old = input.id
+      ? this.data.projects.find((p) => p.id === input.id)
+      : undefined;
+    if (input.id && !old) throw new Error("项目不存在。");
+    if (old && old.workspaceId !== input.workspaceId)
+      throw new Error("不能直接改变项目归属。");
+    if (!old && this.data.projects.length >= 300)
+      throw new Error("最多 300 个项目。");
+    const project = {
+      id: old?.id ?? randomUUID(),
+      workspaceId: input.workspaceId,
+      name,
+      description: input.description.trim(),
+      createdAt: old?.createdAt ?? new Date().toISOString(),
+    };
+    this.data.projects = old
+      ? this.data.projects.map((p) => (p.id === old.id ? project : p))
+      : [...this.data.projects, project];
+    this.persist();
+    return structuredClone(project);
+  }
+  deleteProject(id: string): void {
+    const project = this.data.projects.find((p) => p.id === id);
+    if (!project) throw new Error("项目不存在。");
+    if (this.scopeHasActive(project.workspaceId, id))
+      throw new Error("请先取消项目中的活动任务。");
+    this.data.projects = this.data.projects.filter((p) => p.id !== id);
+    this.data.tasks = this.data.tasks.filter((t) => t.projectId !== id);
+    this.persist();
+  }
+  resolveScope(input: TaskInput): { workspaceId: string; projectId?: string } {
+    const workspaceId = input.workspaceId ?? this.data.workspaces[0].id;
+    if (!this.data.workspaces.some((w) => w.id === workspaceId))
+      throw new Error("工作空间不存在。");
+    if (
+      input.projectId &&
+      !this.data.projects.some(
+        (p) => p.id === input.projectId && p.workspaceId === workspaceId,
+      )
+    )
+      throw new Error("项目不属于此工作空间。");
+    return { workspaceId, projectId: input.projectId || undefined };
   }
   secureStorageAvailable(): boolean {
     return this.secrets.available();
@@ -213,6 +393,9 @@ export class AppStore {
     return structuredClone(task);
   }
   saveTask(task: AgentTask): void {
+    // Prevent a late completion from restoring a conversation whose scope was deleted.
+    const scope = this.resolveScope({ ...task, preferredProviderId: "" });
+    task = { ...task, ...scope };
     const index = this.data.tasks.findIndex((item) => item.id === task.id);
     if (index >= 0) this.data.tasks[index] = structuredClone(task);
     else this.data.tasks.unshift(structuredClone(task));
@@ -224,7 +407,7 @@ export class AppStore {
       (t) => !["ready", "running", "awaiting-approval"].includes(t.status),
     );
     this.data.tasks = [...active, ...finished.slice(0, 100)].sort((a, b) =>
-      b.createdAt.localeCompare(a.createdAt),
+      b.updatedAt.localeCompare(a.updatedAt),
     );
     this.persist();
   }

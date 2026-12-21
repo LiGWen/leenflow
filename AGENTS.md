@@ -14,5 +14,9 @@
 - 自动模式只自动执行已授权范围内的操作。添加文件、终端、浏览器、MCP 工具时，必须先实现独立授权、取消和审计机制。
 - 检测到工具文件不代表可调用，不读取其他软件的登录凭据或密钥。
 - 修改后运行 `npm run typecheck`、`npm test`、`npm run build`；改 Electron 通信时运行 `npm run test:desktop`。
+- Markdown 与文件卡片属于文本生成，不增加终端/文件工具权限。背景读取和生成内容导出只经过原生对话框；限制格式、大小和目标路径来源。
+- 工作空间/项目是应用内分类；删除必须保留至少一个工作空间，拒绝删除仍有活动任务的范围，级联只能影响该范围。
+- 多轮上下文不能跨对话或项目混入；仅本机限制不可通过追问解除，切换接收模型时须明确历史也会发送。新数据格式保持 0.1.0 配置迁移。
+- 前端设计/测试参考 `.cursor/skills/frontend-design/SKILL.md` 与 `.cursor/skills/webapp-testing/SKILL.md`，来源和许可证见 `docs/third-party-skills.md`。这是研发指引，不是运行插件。
 - Windows 安装包通过 `npm run dist:win` 生成。签名凭据和模型密钥不得提交到仓库。
 - 第一版不兼容任意 VS Code 插件，不承诺“所有 AI 自动接入”或“绝对最优模型”。

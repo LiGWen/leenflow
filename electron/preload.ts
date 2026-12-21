@@ -9,6 +9,13 @@ import type {
 
 const api: LeenFlowAPI = {
   getState: () => ipcRenderer.invoke("app:state"),
+  saveWorkspace: (input) => ipcRenderer.invoke("workspace:save", input),
+  deleteWorkspace: (id) => ipcRenderer.invoke("workspace:delete", id),
+  saveProject: (input) => ipcRenderer.invoke("project:save", input),
+  deleteProject: (id) => ipcRenderer.invoke("project:delete", id),
+  continueTask: (id, input) => ipcRenderer.invoke("task:continue", id, input),
+  chooseBackground: () => ipcRenderer.invoke("appearance:background"),
+  exportArtifact: (input) => ipcRenderer.invoke("artifact:export", input),
   saveProvider: (input: ProviderInput) =>
     ipcRenderer.invoke("provider:save", input),
   deleteProvider: (id: string) => ipcRenderer.invoke("provider:delete", id),
