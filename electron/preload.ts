@@ -1,0 +1,33 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type {
+  AgentTask,
+  LeenFlowAPI,
+  ProviderInput,
+  Settings,
+  TaskInput,
+} from "../shared/types";
+
+const api: LeenFlowAPI = {
+  getState: () => ipcRenderer.invoke("app:state"),
+  saveProvider: (input: ProviderInput) =>
+    ipcRenderer.invoke("provider:save", input),
+  deleteProvider: (id: string) => ipcRenderer.invoke("provider:delete", id),
+  testProvider: (id: string) => ipcRenderer.invoke("provider:test", id),
+  updateSettings: (patch: Partial<Settings>) =>
+    ipcRenderer.invoke("settings:update", patch),
+  discover: () => ipcRenderer.invoke("discovery:scan"),
+  createTask: (input: TaskInput) => ipcRenderer.invoke("task:create", input),
+  startTask: (id: string) => ipcRenderer.invoke("task:start", id),
+  approveStep: (taskId: string, providerId?: string) =>
+    ipcRenderer.invoke("task:approve", taskId, providerId),
+  cancelTask: (id: string) => ipcRenderer.invoke("task:cancel", id),
+  deleteTask: (id: string) => ipcRenderer.invoke("task:delete", id),
+  onTaskUpdated: (listener: (task: AgentTask) => void) => {
+    const callback = (_event: Electron.IpcRendererEvent, task: AgentTask) =>
+      listener(task);
+    ipcRenderer.on("task:updated", callback);
+    return () => ipcRenderer.removeListener("task:updated", callback);
+  },
+  openExternal: (url: string) => ipcRenderer.invoke("app:external", url),
+};
+contextBridge.exposeInMainWorld("leenflow", Object.freeze(api));

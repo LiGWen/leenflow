@@ -1,0 +1,88 @@
+{
+  "name": "leenflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "灵流 · 面向每个人的多模型 AI 工作台",
+  "author": "Leen",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LiGWen/leenflow.git"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "postinstall": "install-electron",
+    "preview:web": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:desktop": "npm run build && node scripts/smoke.mjs",
+    "test:packaged": "node scripts/smoke-packaged.mjs",
+    "icons": "node scripts/icon.mjs",
+    "build": "npm run typecheck && electron-vite build",
+    "dist:win": "npm run build && electron-builder --win nsis --x64",
+    "pack:win": "npm run build && electron-builder --win dir --x64"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.0",
+    "electron-vite": "^6.0.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "typescript": "^5.7.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.1.12",
+    "minimatch@>=7": "^11.0.20",
+    "semver@>=7": "^7.8.6"
+  },
+  "build": {
+    "electronDist": "node_modules/electron/dist",
+    "appId": "com.leen.leenflow",
+    "productName": "LeenFlow",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "LeenFlow-${version}-${arch}-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "灵流 LeenFlow",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ]
+    }
+  }
+}

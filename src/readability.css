@@ -1,0 +1,184 @@
+/* Keep secondary labels readable on high-density Windows displays. */
+.brand-caption,
+.nav-label,
+.recent-heading,
+.recent-list > p,
+.recent-list > button,
+.profile small,
+.nav-item small {
+  color: #74816f;
+}
+.local-card small {
+  color: #718164;
+}
+.breadcrumb,
+.version-badge {
+  color: #7b8973;
+}
+.breadcrumb > strong {
+  color: #536849;
+}
+.welcome > p {
+  font-size: 13px;
+  color: #7f8e75;
+}
+.composer textarea {
+  font-size: 14px;
+}
+.composer textarea::placeholder {
+  color: #909d85;
+}
+.composer-hint {
+  color: #859675;
+  font-size: 11px;
+}
+.model-select select {
+  font-size: 12px;
+}
+.privacy-button {
+  color: #859476;
+  font-size: 11px;
+}
+.below-composer > span {
+  font-size: 10px;
+  color: #879777;
+}
+.mode-switch button {
+  font-size: 11px;
+}
+.setup-nudge {
+  font-size: 11px;
+  color: #678452;
+}
+.section-heading h2 {
+  font-size: 13px;
+}
+.section-heading > span {
+  font-size: 10px;
+  color: #899879;
+}
+.example-card > strong {
+  font-size: 13px;
+  color: #526d43;
+}
+.example-card > span:last-child {
+  font-size: 11px;
+  color: #889a77;
+}
+.connections-strip h3 {
+  font-size: 13px;
+  color: #63844d;
+}
+.connections-strip p {
+  font-size: 11px;
+  color: #879a74;
+}
+.workspace-footnote {
+  font-size: 10px;
+  color: #8c9c7b;
+}
+.page-heading p {
+  font-size: 12px;
+  color: #879777;
+}
+.page-heading .eyebrow {
+  color: #75945f;
+}
+.badge {
+  font-size: 10px;
+  color: #7e906b;
+}
+.empty-state p {
+  font-size: 12px;
+  color: #8b9e77;
+}
+.empty-state h3 {
+  font-size: 15px;
+  color: #6a8853;
+}
+.preset-card strong {
+  font-size: 12px;
+}
+.preset-card small {
+  font-size: 10px;
+  color: #8c9e7b;
+}
+.info-box p {
+  font-size: 11px;
+  color: #81976b;
+}
+.info-box strong {
+  font-size: 12px;
+  color: #6b8755;
+}
+.setting-row p {
+  font-size: 11px;
+  color: #8b9c78;
+}
+.setting-row strong {
+  font-size: 12px;
+  color: #667e53;
+}
+.provider-url {
+  font-size: 11px;
+  color: #879a74;
+}
+.provider-card-top > div > span {
+  font-size: 10px;
+  color: #8a9d76;
+}
+.provider-meta > span:last-child {
+  font-size: 10px;
+  color: #899d74;
+}
+.discovery-card > p {
+  font-size: 11px;
+  color: #849a6c;
+}
+.discovery-hero p {
+  font-size: 11px;
+  color: #839a6a;
+}
+.form-field > small {
+  font-size: 10px;
+  color: #8a9e75;
+}
+.optional {
+  font-size: 10px;
+  color: #95a681;
+}
+.checkbox-field {
+  font-size: 11px;
+  color: #81966d;
+}
+.task-disclosure {
+  font-size: 10px;
+  color: #8b9f74;
+}
+.step-reason {
+  font-size: 10px;
+  color: #8b9d77;
+}
+.step-model {
+  font-size: 10px;
+  color: #91a27f;
+}
+.step-output {
+  font-size: 13px;
+  color: #4d6442;
+}
+.approval-disclosure {
+  font-size: 11px;
+  color: #81966c;
+}
+.task-row-main small {
+  font-size: 10px;
+  color: #8a9c74;
+}
+.text-button {
+  font-size: 12px;
+}
+.primary-button,
+.secondary-button {
+  font-size: 12px;
+}
