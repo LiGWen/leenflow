@@ -1,9 +1,23 @@
 # 灵流研发进度
 
 记录日期：2026-12-21。
-业务代码基线：`ff23a67`（`feat: add LeenFlow v0.1.0 desktop preview`）。
-仓库：`https://github.com/LiGWen/leenflow.git`，分支：`main`。
-阶段：`0.1.0` 开发预览已交付，进入用户试用反馈与问题优化阶段，尚不具备正式发行条件。
+业务代码基线：`a16fb2e`（0.1.1 多轮对话与界面升级），前版 `ff23a67`。
+仓库：`https://github.com/LiGWen/leenflow.git`，分支：`release-0.1.1`（`main` 未改动）。
+阶段：`0.1.1` 开发预览已完成本机验证和安装包构建；远程构建和正式分发验收需分别核实。
+
+## 0.1.1 本轮进展
+
+- 同一对话多轮追问与流式回复；历史按 user/assistant 角色发送；最多 50 轮、最近 10 轮/8 万字符上下文，不做额外付费摘要。
+- 工作空间、项目新增/重命名/删除与对话过滤；活动范围禁止删除，级联删除隔离；v1 配置迁移保留连接、密钥和选择保存的历史，ready/running/awaiting-approval 重启统一取消。
+- 安全 Markdown，代码/文件生成内容折叠，摘要单独可读；可复制与原生对话框另存为，未授予自动工程编辑权限。
+- 八套内置主题及自定义本机图片；八语言界面资源和默认回复语言。模型返回、规则计划/推荐及部分主进程错误仍可能保留原文，尚未母语人工校对。
+- 导入 Anthropic frontend-design / webapp-testing 的有许可固定版本适配 Skill；原生图片限制 PNG/JPEG/WebP、6 MB、最长边缩放 2560，仅本机保存。
+- 101 项测试通过；typecheck/build/test:desktop/dist:win/test:packaged 全部通过。桌面覆盖追问上下文、确认、分类 CRUD、文件卡片/导出/取消、背景图片/清除、九种外观、八语言及 940/1024/1440 宽度。
+- 运行时 audit 0；完整 audit 仍有 10 项 moderate 构建工具告警。
+- 安装包：`release/LeenFlow-0.1.1-x64-setup.exe`，约 118.5 MiB；未签名、未发布 GitHub Release。真实云端、干净系统安装升级/卸载和完整无障碍验收仍未执行。
+- 详细证据：`docs/validation-0.1.1.md`；版本说明：`docs/release-0.1.1.md`。
+
+以下“已实现内容”章节保留首版历史说明，与上面的新版差异一起阅读。
 
 ## 用户目标与当前实际范围
 
@@ -60,8 +74,9 @@
 
 ## 工程入口
 
-- `src/App.tsx`：所有主要页面、连接表单和任务详情，体积较大，后续可逐步拆分。
-- `src/styles.css`、`src/readability.css`：主体样式与可读性覆盖，后续整理时避免直接删除覆盖导致视觉回归。
+- `src/App.tsx`：主要页面、对话/分类/连接表单和设置。
+- `src/MessageOutput.tsx`：安全 Markdown 与折叠生成内容；`src/i18n.ts` / `i18n-guidance.ts`：八种语言资源；`src/release.css`：主题变量与新版布局。
+- `src/styles.css`、`src/readability.css`：0.1.0 历史样式，0.1.1 已不再导入；新界面样式以 `release.css` 为准。
 - `shared/types.ts`：桌面与页面类型协议。
 - `electron/main.ts`：窗口、网络注入、受限 IPC 与权限；`electron/preload.ts`：页面 API。
 - `electron/providers.ts`：请求结构、鉴权、SSE 读取和响应限制。
