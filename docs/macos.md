@@ -2,6 +2,16 @@
 
 版本：0.1.2 开发预览。更新：2026-12-22。
 
+## 已生成与验证（2026-12-22）
+
+[此轮成功构建](https://github.com/LiGWen/leenflow/actions/runs/50948413983) 的 Apple 芯片和 Intel 两个任务均已通过：137项测试、DMG/ZIP构建、原生打包App启动、沙箱/IPC、归档完整性和产物上传。对应提交 `df7f5e9`，前次成功验证 `834f9ec` 的运行 `50947790505` 也保留了两版产物。最新Windows工作流 `50948414234` 同样成功。
+
+下载入口：[Apple 芯片 arm64](https://github.com/LiGWen/leenflow/actions/runs/50948413983/artifacts/17501273091) · [Intel x64](https://github.com/LiGWen/leenflow/actions/runs/50948413983/artifacts/17500853131)。Actions下载通常需要登录GitHub，产物保留30天。尚未创建GitHub Release。
+
+首次测试曾因Mac的 `/var` 与 `/private/var` 路径别名比较失败，现已改为比较realpath并通过重跑；并非将失败跳过。没有Developer ID签名/公证；完整用户安装流程仍待实机验收。
+
+本机额外下载了前次成功运行 `50947790505` 的Apple芯片产物，位于 `release/macos-arm64-download/`，DMG/ZIP的SHA-256均与该次CI清单一致。这与上面的最新运行产物来自不同构建，不应混用校验清单。Intel产物在GitHub已完整上传，但本机下载因网络超时未完成，已删除残缺归档；请使用上面的Intel下载入口。
+
 ## 选择版本
 
 - Apple 芯片（M系列）：`LeenFlow-0.1.2-mac-arm64.dmg`。

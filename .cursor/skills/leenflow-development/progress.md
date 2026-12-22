@@ -7,9 +7,10 @@
 - 从 `6beeeff` 开始新增 `dist:mac`/`pack:mac`/`test:packaged:mac`，不改版本号和业务权限。
 - 新增双原生runner工作流 `.github/workflows/macos.yml`：macos-15 arm64、macos-15-intel x64，DMG/ZIP和校验和作为Actions产物保留30天，不自动创建Release。
 - 增加ICNS图标生成和结构测试、打包App架构/完整性/启动脚本。Windows本地 `npm test` 137项通过，build/test:desktop/dist:win/test:packaged通过。
-- 首次Mac构建的两版归档已生成，启动测试仅因 `/var` 与 `/private/var` 别名断言失败，`834f9ec` 改用realpath比较。复跑的Intel任务及产物上传已成功，Apple芯片runner仍排队。运行：`https://github.com/LiGWen/leenflow/actions/runs/50947790505`。
+- `834f9ec` 与最新 `df7f5e9` 的Apple芯片/Intel两个Mac任务均已成功：137项测试、DMG/ZIP构建、原生App启动、归档校验和产物上传通过。最新运行 `https://github.com/LiGWen/leenflow/actions/runs/50948413983`；Windows工作流 `50948414234` 也成功。首次 `/var` 与 `/private/var` 临时路径别名断言已用realpath修正后重跑，不跳过隔离验证。
 - 同时核查Windows CI发现构建器隐式发布索要GH_TOKEN（本地打包不受影响）；dist:win补 `--publish never`，不扩大工作流权限，不创建Release。
 - 安装与签名边界见 `docs/macos.md`。没有Developer ID证书、公证凭据，未签名/公证；DMG安装升级、Keychain与Finder环境仍待Mac实机验收。
+- 本机已下载 `834f9ec` 成功运行的Apple芯片DMG/ZIP到 `release/macos-arm64-download/` 并核对SHA-256一致；Intel产物已在Actions，但本地下载网络超时、残缺文件已删除。最新两架构下载链接均记入macos文档，不能把旧构建的校验和用于新产物。
 
 业务代码起点：`5fc5e05`（0.1.1 文档与验证），前版功能 `a16fb2e`；本轮提交以 `git log` 为准。
 仓库：`https://github.com/LiGWen/leenflow.git`，分支：`release-0.1.2`（`main` 和 `release-0.1.1` 未改动）。

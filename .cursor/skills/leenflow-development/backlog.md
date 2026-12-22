@@ -4,9 +4,9 @@
 
 ## VERIFY-MAC：macOS 分发（2026-12-22）
 
-- 状态：待验证（原生CI运行结果待核查）。
-- 已配置：arm64/x64原生Mac构建DMG/ZIP、ICNS图标、归档完整性与打包App启动测试，Windows本地137项测试和build通过。
-- 待验收：远程构建产物、DMG拖拽安装与覆盖升级、卸载、Keychain、系统代理、Finder启动PATH和工具发现；无Developer ID签名或Apple公证。
+- 状态：待验证（原生CI与产物已成功，用户安装与平台专项仍待验收）。
+- 已验证：`df7f5e9` 原生macOS arm64/x64构建DMG/ZIP、137项测试、App启动、CPU架构、归档完整性、沙箱/IPC和上传均成功。运行 `50948413983`；Windows本地完整回归及云端 `50948414234` 也通过。
+- 待验收：DMG拖拽安装与覆盖升级、卸载、Keychain、系统代理、Finder启动PATH和工具发现；无Developer ID签名或Apple公证。
 - 说明：`docs/macos.md`，不因添加脚本就标记全部Mac体验完成。
 
 ## 0.1.2 处理结果

@@ -51,7 +51,7 @@ description: >-
 
 - 常规代码改动：`npm run typecheck`、`npm test`、`npm run build`。
 - 桌面通信、界面关键流程或任务执行改动：增加 `npm run test:desktop`。
-- 分发改动：`npm run dist:win`，成功后执行 `npm run test:packaged`。
+- 分发改动：Windows `npm run dist:win` 后执行 `npm run test:packaged`；Mac在对应CPU原生机器执行 `npm run dist:mac` 和 `npm run test:packaged:mac`，或查看 `.github/workflows/macos.yml`。两个平台均禁止隐式发布（`--publish never`）。Mac安装和签名说明见 `docs/macos.md`，CI启动通过不等于Gatekeeper/拖拽安装验收。
 - 提交前：`git diff --check`、检查暂存文件，确保未包含凭据、`node_modules/`、`release/`、`dist/`、`dist-electron/`。
 - 仅文档改动：检查元数据、引用路径、记录真实性和 Git 差异即可；若另跑测试，记录实际命令和结果。
 
