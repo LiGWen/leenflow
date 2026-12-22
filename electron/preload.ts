@@ -9,6 +9,16 @@ import type {
 
 const api: LeenFlowAPI = {
   getState: () => ipcRenderer.invoke("app:state"),
+  saveMcpPlugin: (input) => ipcRenderer.invoke("plugin:save-mcp", input),
+  deletePlugin: (id) => ipcRenderer.invoke("plugin:delete", id),
+  setPluginEnabled: (id, enabled) =>
+    ipcRenderer.invoke("plugin:enabled", id, enabled),
+  refreshPlugin: (id) => ipcRenderer.invoke("plugin:refresh", id),
+  cancelPluginConnection: (id) =>
+    ipcRenderer.invoke("plugin:cancel-connection", id),
+  importSkill: () => ipcRenderer.invoke("plugin:import-skill"),
+  approveTool: (taskId, callId) =>
+    ipcRenderer.invoke("task:approve-tool", taskId, callId),
   writeClipboardText: (text) =>
     ipcRenderer.invoke("clipboard:write-text", text),
   saveWorkspace: (input) => ipcRenderer.invoke("workspace:save", input),

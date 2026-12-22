@@ -164,6 +164,11 @@ export class AppStore {
                 task.status = "cancelled";
                 task.error =
                   "上次退出时任务未完成，未自动重发请求。请创建新任务重试。";
+                for (const call of task.toolCalls ?? [])
+                  if (["awaiting-approval", "running"].includes(call.status)) {
+                    call.status = "cancelled";
+                    call.completedAt = new Date().toISOString();
+                  }
                 for (const step of task.steps)
                   if (!["completed", "failed"].includes(step.status))
                     step.status = "cancelled";

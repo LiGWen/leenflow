@@ -19,6 +19,7 @@ import {
   Network,
   Pencil,
   Plus,
+  Puzzle,
   Search,
   Settings2,
   ShieldCheck,
@@ -43,12 +44,17 @@ import {
 import { languageNames, translate, type MessageKey } from "./i18n";
 import { copyText } from "./clipboard";
 import MessageOutput from "./MessageOutput";
+import PluginsPage from "./PluginsPage";
+import { PluginPicker, ToolCalls } from "./TaskPlugins";
+import { pluginText } from "./plugin-i18n";
+import "./plugins.css";
 import QuickSwitch from "./QuickSwitch";
 import TaskBoard from "./TaskBoard";
 import { workbenchText } from "./workbench-i18n";
 import "./release.css";
 const api = window.leenflow;
 const initial: AppState = {
+  plugins: [],
   providers: [],
   tasks: [],
   workspaces: [
@@ -64,11 +70,18 @@ const initial: AppState = {
     theme: "default",
     backgroundImage: "",
   },
-  version: "0.1.2",
+  version: "0.1.3",
   platform: "win32",
   secureStorageAvailable: false,
 };
-type Page = "chat" | "board" | "history" | "models" | "discovery" | "settings";
+type Page =
+  | "chat"
+  | "board"
+  | "history"
+  | "models"
+  | "discovery"
+  | "plugins"
+  | "settings";
 const themeKey: Record<Theme, MessageKey> = {
   default: "default",
   dark: "dark",
@@ -110,6 +123,10 @@ export default function App() {
   const [mode, setMode] = useState<ExecutionMode>("confirm");
   const [localOnly, setLocalOnly] = useState(false);
   const [preferred, setPreferred] = useState("");
+  const [selectedPlugins, setSelectedPlugins] = useState<string[]>([]);
+  useEffect(() => {
+    setSelectedPlugins([]);
+  }, [workspace, project, selected]);
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<ProviderInput | null>(null);
   const [scopeEditor, setScopeEditor] = useState<{
@@ -255,6 +272,7 @@ export default function App() {
     setState((s) => ({ ...s, settings: next }));
   };
   const newChat = () => {
+    setSelectedPlugins([]);
     setSelected("");
     setDraft("");
     setLocalOnly(state.settings.localOnly);
@@ -265,6 +283,7 @@ export default function App() {
     setTimeout(() => textarea.current?.focus(), 0);
   };
   const openTask = (item: AgentTask) => {
+    setSelectedPlugins([]);
     setWorkspace(item.workspaceId ?? state.workspaces[0].id);
     setProject(item.projectId ?? "");
     setSelected(item.id);
@@ -289,6 +308,7 @@ export default function App() {
     setError("");
     try {
       const input = {
+        pluginIds: selectedPlugins,
         prompt: draft.trim(),
         mode,
         localOnly: task?.localOnly || localOnly,
@@ -307,6 +327,7 @@ export default function App() {
         tasks: [next, ...s.tasks.filter((item) => item.id !== next.id)],
       }));
       setSelected(next.id);
+      setSelectedPlugins([]);
       setPage("chat");
       setDraft("");
       setFollowing(true);
@@ -404,7 +425,11 @@ export default function App() {
   const enabled = state.providers.filter(
     (p) => p.enabled && (!(task?.localOnly || localOnly) || p.local),
   );
-  const currentStep = task?.steps.find((s) => s.status === "awaiting-approval");
+  const currentStep = task?.toolCalls?.some(
+    (call) => call.status === "awaiting-approval",
+  )
+    ? undefined
+    : task?.steps.find((s) => s.status === "awaiting-approval");
   const rounds = task
     ? [
         ...(task.turns ?? []),
@@ -412,6 +437,7 @@ export default function App() {
           id: task.id,
           prompt: task.prompt,
           steps: task.steps,
+          toolCalls: task.toolCalls,
           status: task.status,
           createdAt: task.updatedAt,
         },
@@ -577,6 +603,7 @@ export default function App() {
               { id: "history", icon: History },
               { id: "models", icon: Network },
               { id: "discovery", icon: Compass },
+              { id: "plugins", icon: Puzzle },
             ] as const
           ).map(({ id, icon: Icon }) => (
             <button
@@ -588,7 +615,11 @@ export default function App() {
               }}
             >
               <Icon size={18} />
-              {id === "board" ? workbenchText(locale, "board") : t(id)}
+              {id === "board"
+                ? workbenchText(locale, "board")
+                : id === "plugins"
+                  ? pluginText(locale, "plugins")
+                  : t(id)}
             </button>
           ))}
         </nav>
@@ -632,7 +663,11 @@ export default function App() {
             <ChevronRight size={14} />
             <strong>
               {projectData?.name ??
-                (page === "board" ? workbenchText(locale, "board") : t(page))}
+                (page === "board"
+                  ? workbenchText(locale, "board")
+                  : page === "plugins"
+                    ? pluginText(locale, "plugins")
+                    : t(page))}
             </strong>
           </div>
           <select
@@ -774,6 +809,28 @@ export default function App() {
                                     : t("noOutput")}
                                 </p>
                               )}
+                              <ToolCalls
+                                calls={round.toolCalls ?? []}
+                                locale={locale}
+                                onApprove={
+                                  index === rounds.length - 1 && api
+                                    ? (callId) => {
+                                        void perform(() =>
+                                          api.approveTool(task.id, callId),
+                                        );
+                                      }
+                                    : undefined
+                                }
+                                onCancel={
+                                  index === rounds.length - 1 && active && api
+                                    ? () => {
+                                        void perform(() =>
+                                          api.cancelTask(task.id),
+                                        );
+                                      }
+                                    : undefined
+                                }
+                              />
                               {index === rounds.length - 1 && task.error && (
                                 <div className="inline-error">{task.error}</div>
                               )}
@@ -889,6 +946,14 @@ export default function App() {
                   </div>
                 )}
                 <form className="composer" onSubmit={(e) => void send(e)}>
+                  <PluginPicker
+                    plugins={state.plugins}
+                    selected={selectedPlugins}
+                    onChange={setSelectedPlugins}
+                    locale={locale}
+                    disabled={!api || busy || Boolean(active)}
+                    localOnly={task?.localOnly || localOnly}
+                  />
                   <label className="sr-only" htmlFor="prompt">
                     {t("prompt")}
                   </label>
@@ -983,6 +1048,15 @@ export default function App() {
                     : t("contextNotice")}
                 </p>
               </div>
+            )}
+            {page === "plugins" && (
+              <PluginsPage
+                plugins={state.plugins}
+                locale={locale}
+                api={api}
+                onChanged={refresh}
+                onError={handleError}
+              />
             )}
             {page === "board" && (
               <TaskBoard

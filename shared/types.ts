@@ -1,3 +1,5 @@
+import type { Plugin, PluginInput, PluginSnapshot, ToolAudit } from "./plugins";
+
 export type ExecutionMode = "auto" | "confirm";
 export type TaskStatus =
   | "ready"
@@ -73,6 +75,7 @@ export interface Project {
   createdAt: string;
 }
 export interface ConversationTurn {
+  toolCalls?: ToolAudit[];
   id: string;
   prompt: string;
   steps: TaskStep[];
@@ -108,6 +111,8 @@ export interface TaskStep {
 }
 
 export interface AgentTask {
+  plugins?: PluginSnapshot[];
+  toolCalls?: ToolAudit[];
   workspaceId?: string;
   projectId?: string;
   locale?: Locale;
@@ -125,6 +130,7 @@ export interface AgentTask {
 }
 
 export interface TaskInput {
+  pluginIds?: string[];
   workspaceId?: string;
   projectId?: string;
   locale?: Locale;
@@ -145,6 +151,7 @@ export interface DiscoveryItem {
 }
 
 export interface AppState {
+  plugins: Plugin[];
   workspaces: Workspace[];
   projects: Project[];
   providers: Provider[];
@@ -162,6 +169,13 @@ export interface ConnectionResult {
 }
 
 export interface LeenFlowAPI {
+  saveMcpPlugin(input: PluginInput): Promise<Plugin>;
+  deletePlugin(id: string): Promise<void>;
+  setPluginEnabled(id: string, enabled: boolean): Promise<Plugin>;
+  refreshPlugin(id: string): Promise<Plugin>;
+  cancelPluginConnection(id: string): Promise<void>;
+  importSkill(): Promise<Plugin | null>;
+  approveTool(taskId: string, callId: string): Promise<void>;
   getState(): Promise<AppState>;
   writeClipboardText(text: string): Promise<void>;
   saveWorkspace(input: { id?: string; name: string }): Promise<Workspace>;

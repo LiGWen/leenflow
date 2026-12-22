@@ -34,6 +34,8 @@ jobs:
         run: node -e "if (process.platform !== 'darwin' || process.arch !== '${{ matrix.arch }}') process.exit(1)"
       - run: npm ci
       - run: npm test
+      - name: Verify plugin desktop workflow
+        run: npm run build && node scripts/smoke-plugins.mjs
       - run: npm run dist:mac -- --${{ matrix.arch }}
       - run: npm run test:packaged:mac
       - name: Generate SHA-256 checksums

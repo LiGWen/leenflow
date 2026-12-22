@@ -112,7 +112,7 @@ const en = {
   persistHint:
     "Off by default. Saved messages and responses are plaintext on this device. API keys remain protected by system storage.",
   security:
-    "This version generates text only. It cannot read project files, execute commands, browse the web, or install plugins. Generated code needs your review.",
+    "Without selected plugins, tasks generate text only. Enabled MCP services can perform real actions within their own permissions. Review plugin sources, recipients and tool arguments; generated code still needs review.",
   preview:
     "Read-only browser preview. Open the desktop application to use models and local features.",
   loading: "Loading…",
@@ -270,7 +270,7 @@ const zh: Record<MessageKey, string> = {
   persistHint:
     "默认关闭。开启后对话原文和结果明文保存在本机，API Key 仍由系统安全存储保护。",
   security:
-    "当前版本只能生成文本，不能读取工程文件、执行命令、浏览网页或安装插件。生成代码需要你自行核查。",
+    "未选择插件时仅生成文本。启用的 MCP 服务可以按其自身权限执行真实操作，请核查插件来源、接收地址和调用参数；生成代码仍需自行核查。",
   preview: "当前是只读网页预览。请打开桌面程序使用模型和本机功能。",
   loading: "正在加载…",
   error: "操作失败，请重试。",

@@ -58,7 +58,7 @@ export function planActions(prompt: string): PlannedAction[] {
             ? "writing"
             : "general",
       instruction:
-        "直接完成用户需求，给出具体、清晰、可使用的结果；缺少关键数据时指出限制，不编造事实或声称已执行工具。",
+        "直接完成用户需求，给出具体、清晰、可使用的结果；缺少关键数据时指出限制，不编造事实。未获得工具成功结果时，不能声称已执行操作。",
     },
   ];
 }

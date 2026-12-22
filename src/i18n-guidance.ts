@@ -14,7 +14,7 @@ export const localeGuidance: Partial<
     persistHint:
       "初期設定は無効です。有効にすると会話はこの端末に平文で保存されます。API キーはシステムの安全な保存領域で保護します。",
     security:
-      "この版はテキスト生成のみです。プロジェクトの読み取り、コマンド実行、ウェブ閲覧、プラグインのインストールはできません。生成コードは確認してください。",
+      "プラグイン未選択時はテキスト生成のみです。有効な MCP サービスは自身の権限で実際の操作を実行できます。提供元、送信先、引数を確認してください。生成コードも確認が必要です。",
     preview:
       "読み取り専用プレビューです。モデルやローカル機能はデスクトップ版をご利用ください。",
     projectHint:
@@ -50,7 +50,7 @@ export const localeGuidance: Partial<
     persistHint:
       "기본값은 꺼짐입니다. 켜면 대화가 이 기기에 일반 텍스트로 저장됩니다. API 키는 시스템 보안 저장소로 보호됩니다.",
     security:
-      "현재 버전은 텍스트만 생성합니다. 프로젝트 읽기, 명령 실행, 웹 검색, 플러그인 설치는 지원하지 않습니다. 생성 코드를 검토하세요.",
+      "플러그인을 선택하지 않으면 텍스트만 생성합니다. 활성 MCP 서비스는 자체 권한으로 실제 작업을 수행할 수 있습니다. 출처, 수신자와 인수를 확인하고 생성 코드도 검토하세요.",
     preview:
       "읽기 전용 미리 보기입니다. 모델과 로컬 기능은 데스크톱 앱에서 사용하세요.",
     projectHint:
@@ -85,7 +85,7 @@ export const localeGuidance: Partial<
     persistHint:
       "Desactivado por defecto. Los mensajes se guardan en texto sin cifrar en este equipo. Las claves API siguen protegidas por el sistema.",
     security:
-      "Esta versión solo genera texto. No lee proyectos, ejecuta comandos, navega por Internet ni instala complementos. Revisa el código generado.",
+      "Sin complementos seleccionados, solo se genera texto. Los servicios MCP activos pueden realizar acciones reales con sus propios permisos. Revisa el origen, el destinatario, los argumentos y el código generado.",
     preview:
       "Vista previa de solo lectura. Usa la aplicación de escritorio para acceder a modelos y funciones locales.",
     projectHint:
@@ -126,7 +126,7 @@ export const localeGuidance: Partial<
     persistHint:
       "Désactivé par défaut. Les messages sont enregistrés en clair sur cet appareil. Les clés API restent protégées par le système.",
     security:
-      "Cette version génère uniquement du texte. Elle ne lit pas les projets, n’exécute pas de commandes, ne navigue pas sur le Web et n’installe pas d’extensions. Vérifiez le code généré.",
+      "Sans extension sélectionnée, seul du texte est généré. Les services MCP actifs peuvent agir avec leurs propres autorisations. Vérifiez la source, le destinataire, les arguments et le code généré.",
     preview:
       "Aperçu en lecture seule. Utilisez l’application de bureau pour les modèles et les fonctions locales.",
     projectHint:
@@ -167,7 +167,7 @@ export const localeGuidance: Partial<
     persistHint:
       "Standardmäßig aus. Nachrichten werden im Klartext auf diesem Gerät gespeichert. API-Schlüssel bleiben durch den sicheren Systemspeicher geschützt.",
     security:
-      "Diese Version erzeugt nur Text. Sie liest keine Projekte, führt keine Befehle aus, surft nicht im Web und installiert keine Plugins. Bitte generierten Code prüfen.",
+      "Ohne ausgewählte Plugins wird nur Text erzeugt. Aktive MCP-Dienste können mit eigenen Berechtigungen echte Aktionen ausführen. Quelle, Empfänger, Argumente und generierten Code prüfen.",
     preview:
       "Schreibgeschützte Vorschau. Modelle und lokale Funktionen sind in der Desktop-App verfügbar.",
     projectHint:
@@ -206,7 +206,7 @@ export const localeGuidance: Partial<
     persistHint:
       "預設關閉。開啟後對話以明文儲存在本機，API Key 仍由系統安全儲存保護。",
     security:
-      "目前只能產生文字，無法讀取專案檔案、執行命令、瀏覽網頁或安裝外掛。產生的程式碼需要自行核查。",
+      "未選取外掛時僅產生文字。啟用的 MCP 服務可依其自身權限執行真實操作，請核查來源、接收位址和呼叫參數；產生的程式碼仍需自行核查。",
     preview: "目前為唯讀網頁預覽。請開啟桌面程式使用模型與本機功能。",
     projectHint: "專案僅用於分類對話，不會授予本機資料夾存取權限。",
     historyHint: "預設僅保留本次工作階段，跨重新啟動儲存請至設定開啟歷史。",

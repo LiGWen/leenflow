@@ -134,7 +134,18 @@ export function validateTaskInput(value: TaskInput): TaskInput {
     !(LOCALES as readonly string[]).includes(value.locale)
   )
     throw new Error("语言无效。");
+  if (
+    value.pluginIds !== undefined &&
+    (!Array.isArray(value.pluginIds) ||
+      value.pluginIds.length > 8 ||
+      value.pluginIds.some(
+        (id) => typeof id !== "string" || !id.trim() || id.length > 100,
+      ) ||
+      new Set(value.pluginIds).size !== value.pluginIds.length)
+  )
+    throw new Error("插件选择无效，最多选择 8 个不同插件。");
   return {
+    pluginIds: value.pluginIds ? [...value.pluginIds] : [],
     workspaceId:
       value.workspaceId === undefined
         ? undefined

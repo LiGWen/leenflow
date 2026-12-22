@@ -1,6 +1,18 @@
 # 灵流研发进度
 
+> 当前状态以上方 0.1.3 章节和对应验证记录为准；下文旧版能力限制保留作为历史，不能覆盖插件版的真实权限。
+
 记录日期：2026-12-22。
+
+## 0.1.3 插件功能（当前轮）
+
+- 分支 `release-0.1.3`，从 `0e22428` 新建；版本 0.1.3，main/既有发布分支不改。
+- 用户选择 MCP 工具插件 + Skill 技能包。实现 HTTP MCP 服务连接与工具清单、只读 Markdown 技能导入、独立插件配置和加密Token、三类模型原生工具轮次。
+- 每轮重新选择、默认无插件；确认模式逐工具展示参数并暂停；取消、插件版本变化或禁用/删除使授权失效。工具调用参数与结果随任务明文历史设置保存。
+- 任务工具执行上限8轮/24次，不自动重试。MCP服务可能产生真实副作用，客户端取消不保证服务端停止，不提供回滚或任意VSIX兼容。
+- 新入口：`shared/plugins.ts`、`electron/plugins.ts`、`mcp.ts`、`tool-completion.ts`、`plugin-runner.ts`；`src/PluginsPage.tsx`、`TaskPlugins.tsx`、`plugin-i18n.ts`；`scripts/smoke-plugins.mjs`。
+- 本轮 typecheck/build、165项单测（11文件）、原有及插件真实桌面流程均通过；插件八语言/940~1440布局、表单与授权实际按钮已验证。新增导航造成侧栏压缩遮挡项目按钮，已修复且完整回归通过。Windows最终安装包约118.6MiB，dist:win与test:packaged通过，未签名；Mac待推送后原生CI；证据见 `docs/validation-0.1.3.md`。运行时audit0，完整audit7 high构建链plist，已记录未强制修复。下文0.1.2及以前记录是历史结果。
+
 
 ## macOS 分发补充（0.1.2）
 

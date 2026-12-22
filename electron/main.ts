@@ -13,9 +13,11 @@ import {
 import { open, writeFile } from "node:fs/promises";
 import { validateArtifact } from "./artifacts";
 import { validateClipboardText } from "./clipboard";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AppStore } from "./store";
+import { PluginManager } from "./plugins";
+import { toolCompletion } from "./tool-completion";
 import { TaskEngine } from "./task-engine";
 import { discoverLocal } from "./discovery";
 import { streamCompletion, testConnection, type Fetcher } from "./providers";
@@ -40,14 +42,18 @@ const externalUrls = new Set([
 ]);
 
 async function initialize(): Promise<void> {
-  const store = new AppStore(app.getPath("userData"), {
+  const secrets = {
     available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (value) => safeStorage.encryptString(value).toString("base64"),
-    decrypt: (value) => safeStorage.decryptString(Buffer.from(value, "base64")),
-  });
+    encrypt: (value: string) =>
+      safeStorage.encryptString(value).toString("base64"),
+    decrypt: (value: string) =>
+      safeStorage.decryptString(Buffer.from(value, "base64")),
+  };
+  const store = new AppStore(app.getPath("userData"), secrets);
   // Electron net uses Chromium's system proxy configuration; model requests stay out of the renderer.
   const fetcher: Fetcher = (input, init) =>
     net.fetch(input instanceof URL ? input.href : input, init as RequestInit);
+  const plugins = new PluginManager(app.getPath("userData"), secrets, fetcher);
   engine = new TaskEngine(
     store,
     (task) => {
@@ -56,6 +62,18 @@ async function initialize(): Promise<void> {
     },
     (provider, key, messages, signal, onChunk) =>
       streamCompletion(provider, key, messages, signal, onChunk, fetcher),
+    plugins,
+    (provider, key, messages, tools, exchanges, signal, onChunk) =>
+      toolCompletion(
+        provider,
+        key,
+        messages,
+        tools,
+        exchanges,
+        signal,
+        onChunk,
+        fetcher,
+      ),
   );
 
   const rendererUrl = !app.isPackaged
@@ -89,6 +107,7 @@ async function initialize(): Promise<void> {
     });
   const id = (value: unknown) => text(value, "ID", 100);
   handle("app:state", () => ({
+    plugins: plugins.list(),
     workspaces: store.workspaces(),
     projects: store.projects(),
     providers: store.providers(),
@@ -98,6 +117,97 @@ async function initialize(): Promise<void> {
     platform: process.platform,
     secureStorageAvailable: store.secureStorageAvailable(),
   }));
+  const connectingPlugins = new Map<string, AbortController>();
+  app.on("before-quit", () => {
+    for (const controller of connectingPlugins.values()) controller.abort();
+  });
+  handle("plugin:save-mcp", (input) => {
+    const refreshId = input?.id ? id(input.id) : undefined;
+    if (refreshId) {
+      engine!.revokePlugin(refreshId);
+      connectingPlugins.get(refreshId)?.abort();
+    }
+    return plugins.saveMcp(input);
+  });
+  handle("plugin:delete", (value) => {
+    const pluginId = id(value);
+    connectingPlugins.get(pluginId)?.abort();
+    engine!.revokePlugin(pluginId);
+    return plugins.delete(pluginId);
+  });
+  handle("plugin:enabled", (value, enabled) => {
+    const pluginId = id(value);
+    if (!enabled) connectingPlugins.get(pluginId)?.abort();
+    engine!.revokePlugin(pluginId);
+    return plugins.setEnabled(pluginId, enabled);
+  });
+  handle("plugin:refresh", async (value) => {
+    const pluginId = id(value);
+    if (connectingPlugins.has(pluginId)) throw new Error("该插件正在连接。");
+    engine!.revokePlugin(pluginId);
+    const controller = new AbortController();
+    connectingPlugins.set(pluginId, controller);
+    try {
+      return await plugins.refresh(pluginId, controller.signal);
+    } finally {
+      connectingPlugins.delete(pluginId);
+    }
+  });
+  handle("plugin:cancel-connection", (value) =>
+    connectingPlugins.get(id(value))?.abort(),
+  );
+  let importingSkill = false;
+  handle("plugin:import-skill", async () => {
+    if (importingSkill) throw new Error("请先完成当前技能导入。");
+    importingSkill = true;
+    try {
+      const result = await dialog.showOpenDialog(mainWindow!, {
+        title: "Import SKILL.md / 导入技能指引",
+        properties: ["openFile"],
+        filters: [{ name: "Skill Markdown", extensions: ["md"] }],
+      });
+      if (result.canceled || !result.filePaths[0]) return null;
+      const file = await open(result.filePaths[0], "r");
+      try {
+        const stat = await file.stat();
+        if (!stat.isFile() || stat.size > 65_536)
+          throw new Error("请选择小于 64 KB 的技能 Markdown 文件。");
+        // Bound the read even if another process grows the selected file.
+        const bytes = Buffer.alloc(65_537);
+        let length = 0;
+        while (length < bytes.length) {
+          const read = await file.read(
+            bytes,
+            length,
+            bytes.length - length,
+            length,
+          );
+          if (!read.bytesRead) break;
+          length += read.bytesRead;
+        }
+        if (length > 65_536) throw new Error("技能文件过大。");
+        let content: string;
+        try {
+          content = new TextDecoder("utf-8", { fatal: true }).decode(
+            bytes.subarray(0, length),
+          );
+        } catch {
+          throw new Error("技能文件须为 UTF-8 文本。");
+        }
+        return plugins.importSkill(
+          basename(result.filePaths[0]).replace(/\.md$/i, ""),
+          content,
+        );
+      } finally {
+        await file.close();
+      }
+    } finally {
+      importingSkill = false;
+    }
+  });
+  handle("task:approve-tool", (taskId, callId) =>
+    engine!.approveTool(id(taskId), id(callId)),
+  );
   handle("clipboard:write-text", (value) =>
     clipboard.writeText(validateClipboardText(value)),
   );

@@ -267,6 +267,9 @@ small,
   background: var(--sidebar);
   overflow: auto;
 }
+.lf-sidebar > :not(.recent-conversations) {
+  flex-shrink: 0;
+}
 .lf-brand {
   display: flex;
   gap: 11px;
