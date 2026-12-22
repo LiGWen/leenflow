@@ -14,7 +14,7 @@ HTTP MCP 工具服务、Skill 文本导入、系统安全存储、插件可视�
 - 单元补充：Token不返界面且加密、完整URL变更密钥保护、HTTP与头注入拒绝、JSON/SSE响应和session、服务端请求拒绝、旧授权失效、刷新竞争、参数Schema、工具轮次限制、模型连接变更、取消与重启、三模型原生工具往返及Gemini签名字段保留。
 - 桌面检查曾发现增加导航后侧栏flex压缩导致项目按钮被遮挡；修复非弹性区的收缩后重跑上述原有回归通过，没有跳过按钮操作。
 - Windows：最终源码 `npm run dist:win` 与 `npm run test:packaged` 通过，`release/LeenFlow-0.1.3-x64-setup.exe` 约118.6 MiB；解包EXE启动、隔离profile、preload、state IPC和discovery UI通过，未签名，未进行完整安装/升级/卸载。
-- macOS：本地无法运行，待推送后核查原生工作流；没有借用0.1.2结果。
+- macOS：提交 `17cb974` 后已触发原生arm64/x64工作流 [50960828917](https://github.com/LiGWen/leenflow/actions/runs/50960828917)，记录时运行中；本地无法运行，没有借用0.1.2结果。Windows工作流 [50960828901](https://github.com/LiGWen/leenflow/actions/runs/50960828901) 同时运行中，不能将触发成功当作云端通过。
 
 
 ## 验证方法
