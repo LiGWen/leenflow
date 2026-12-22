@@ -1,6 +1,14 @@
 # 灵流研发进度
 
-记录日期：2026-12-21。
+记录日期：2026-12-22。
+
+## macOS 分发补充（0.1.2）
+
+- 从 `6beeeff` 开始新增 `dist:mac`/`pack:mac`/`test:packaged:mac`，不改版本号和业务权限。
+- 新增双原生runner工作流 `.github/workflows/macos.yml`：macos-15 arm64、macos-15-intel x64，DMG/ZIP和校验和作为Actions产物保留30天，不自动创建Release。
+- 增加ICNS图标生成和结构测试、打包App架构/完整性/启动脚本。Windows本地 `npm test` 137项通过、`npm run build`通过；Mac结果须查看实际工作流，不得沿用Windows结果冒充。
+- 安装与签名边界见 `docs/macos.md`。没有Developer ID证书、公证凭据，未签名/公证；DMG安装升级、Keychain与Finder环境仍待Mac实机验收。
+
 业务代码起点：`5fc5e05`（0.1.1 文档与验证），前版功能 `a16fb2e`；本轮提交以 `git log` 为准。
 仓库：`https://github.com/LiGWen/leenflow.git`，分支：`release-0.1.2`（`main` 和 `release-0.1.1` 未改动）。
 阶段：`0.1.2` 开发预览完成本机验证和安装包构建；远程构建和正式分发验收需分别核实。

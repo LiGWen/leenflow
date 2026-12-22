@@ -23,6 +23,10 @@
 - 默认只在当前运行期间保留任务。用户开启历史保存后，任务原文与结果以明文保存在本机；关闭后清除磁盘中的历史。密钥始终加密。
 - Windows x64 安装包构建和 GitHub Actions 构建流程。
 
+## macOS 安装包
+
+支持构建 Apple 芯片（arm64）和 Intel（x64）两版 DMG/ZIP。原生打包在 Mac 或 GitHub Actions 的 **macOS desktop** 工作流运行，产物在对应运行的 Artifacts 下载。当前为未签名、未公证开发预览，是否已生成以工作流实际结果为准。选择版本、安装与构建方式见 [macOS 说明](docs/macos.md)。
+
 ## 本地开发
 
 开发环境：Windows 10/11 x64，Node.js **22.12+（22 LTS）**，Git。

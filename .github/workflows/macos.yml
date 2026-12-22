@@ -1,0 +1,52 @@
+name: macOS desktop
+
+on:
+  push:
+    branches: [main, master, 'release-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify native runner architecture
+        run: node -e "if (process.platform !== 'darwin' || process.arch !== '${{ matrix.arch }}') process.exit(1)"
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac -- --${{ matrix.arch }}
+      - run: npm run test:packaged:mac
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          cd release
+          shasum -a 256 LeenFlow-*-mac-${{ matrix.arch }}.dmg LeenFlow-*-mac-${{ matrix.arch }}.zip > LeenFlow-mac-${{ matrix.arch }}-SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LeenFlow-macOS-${{ matrix.arch }}
+          path: |
+            release/LeenFlow-*-mac-${{ matrix.arch }}.dmg
+            release/LeenFlow-*-mac-${{ matrix.arch }}.zip
+            release/LeenFlow-mac-${{ matrix.arch }}-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

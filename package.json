@@ -25,7 +25,10 @@
     "icons": "node scripts/icon.mjs",
     "build": "npm run typecheck && electron-vite build",
     "dist:win": "npm run build && electron-builder --win nsis --x64",
-    "pack:win": "npm run build && electron-builder --win dir --x64"
+    "pack:win": "npm run build && electron-builder --win dir --x64",
+    "dist:mac": "npm run build && electron-builder --mac dmg zip --publish never",
+    "pack:mac": "npm run build && electron-builder --mac dir --publish never",
+    "test:packaged:mac": "node scripts/smoke-packaged-mac.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -74,6 +77,19 @@
         "nsis"
       ],
       "artifactName": "LeenFlow-${version}-${arch}-setup.${ext}"
+    },
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "LeenFlow-${version}-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "LeenFlow ${version}",
+      "sign": false
     },
     "nsis": {
       "oneClick": false,
