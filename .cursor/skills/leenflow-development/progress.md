@@ -6,7 +6,9 @@
 
 - 从 `6beeeff` 开始新增 `dist:mac`/`pack:mac`/`test:packaged:mac`，不改版本号和业务权限。
 - 新增双原生runner工作流 `.github/workflows/macos.yml`：macos-15 arm64、macos-15-intel x64，DMG/ZIP和校验和作为Actions产物保留30天，不自动创建Release。
-- 增加ICNS图标生成和结构测试、打包App架构/完整性/启动脚本。Windows本地 `npm test` 137项通过、`npm run build`通过；Mac结果须查看实际工作流，不得沿用Windows结果冒充。
+- 增加ICNS图标生成和结构测试、打包App架构/完整性/启动脚本。Windows本地 `npm test` 137项通过，build/test:desktop/dist:win/test:packaged通过。
+- 首次Mac构建的两版归档已生成，启动测试仅因 `/var` 与 `/private/var` 别名断言失败，`834f9ec` 改用realpath比较。复跑的Intel任务及产物上传已成功，Apple芯片runner仍排队。运行：`https://github.com/LiGWen/leenflow/actions/runs/50947790505`。
+- 同时核查Windows CI发现构建器隐式发布索要GH_TOKEN（本地打包不受影响）；dist:win补 `--publish never`，不扩大工作流权限，不创建Release。
 - 安装与签名边界见 `docs/macos.md`。没有Developer ID证书、公证凭据，未签名/公证；DMG安装升级、Keychain与Finder环境仍待Mac实机验收。
 
 业务代码起点：`5fc5e05`（0.1.1 文档与验证），前版功能 `a16fb2e`；本轮提交以 `git log` 为准。

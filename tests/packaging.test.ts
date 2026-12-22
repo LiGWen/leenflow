@@ -11,6 +11,7 @@ describe("macOS 分发配置", () => {
     expect(pkg.build.mac.artifactName).toContain("${arch}");
     expect(pkg.build.mac.icon).toBe("build/icon.icns");
     expect(pkg.scripts["dist:mac"]).toContain("--publish never");
+    expect(pkg.scripts["dist:win"]).toContain("--publish never");
     expect(pkg.scripts["dist:mac"]).not.toContain("--x64");
   });
   it("macOS原生runner分别构建两个CPU版本并检查实际产物", () => {
