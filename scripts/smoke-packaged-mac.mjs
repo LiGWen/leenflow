@@ -1,5 +1,5 @@
 import { _electron as electron } from "playwright-core";
-import { mkdtemp, rm, stat, readFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -54,7 +54,8 @@ try {
       BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences(),
   }));
   assert.equal(info.packaged, true);
-  assert.equal(info.userData, profile);
+  // macOS /var is a symlink to /private/var; compare canonical locations.
+  assert.equal(await realpath(info.userData), await realpath(profile));
   assert.equal(info.preferences.sandbox, true);
   assert.equal(info.preferences.contextIsolation, true);
   assert.equal(info.preferences.nodeIntegration, false);
