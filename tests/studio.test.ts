@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProjectAccess } from "../electron/project-tree";
@@ -66,7 +66,7 @@ it("lists supported nested sources, with revocable IDs and no native path or bod
   expect(JSON.stringify(tree)).not.toContain(tmpdir());
   const file = tree.files[0];
   expect((await access.resolve(tree.id, file.id)).path).toBe(
-    join(dir, "src", "ui", "app.ts"),
+    realpathSync.native(join(dir, "src", "ui", "app.ts")),
   );
   await expect(access.resolve(tree.id, "../app.ts")).rejects.toThrow();
   access.close(tree.id);
