@@ -1,5 +1,11 @@
 # 灵流研发进度
 
+## 2026-12-26 · 0.1.4 首页与用户资料
+
+`main` 在 `f5f1df2` 基础上仅更新文档和媒体。README 展示 `release-0.1.4`（`ab8758e`）的完整静音字幕动图，链接中文旁白 MP4 和 `docs/0.1.4/` 安装、使用、产品说明。Windows 构建 51927048497、Mac 双架构构建 51927048502 均成功。素材来自隔离环境和模拟回复；两种媒体均完整解码通过。旧开发文档移到 `docs/development-0.1.0.md`，主分支业务版本未变。
+
+## 0.1.0 业务基线
+
 记录日期：2026-12-21。
 业务代码基线：`ff23a67`（`feat: add LeenFlow v0.1.0 desktop preview`）。
 仓库：`https://github.com/LiGWen/leenflow.git`，分支：`main`。
