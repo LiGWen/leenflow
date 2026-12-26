@@ -15,7 +15,11 @@ import type {
   Workspace,
   Project,
   TaskInput,
+  PromptTemplate,
+  TemplateInput,
 } from "../shared/types";
+import { retainTasks } from "../shared/retention";
+import { fields, promptLimit } from "../shared/templates";
 import {
   isLoopbackUrl,
   validateProvider,
@@ -33,6 +37,7 @@ interface StoreData {
   providers: StoredProvider[];
   settings: Settings;
   tasks: AgentTask[];
+  templates: PromptTemplate[];
 }
 export interface SecretStorage {
   available(): boolean;
@@ -71,6 +76,7 @@ export class AppStore {
       providers: [],
       settings: { ...defaults },
       tasks: [],
+      templates: [],
     };
     if (existsSync(this.file)) {
       try {
@@ -113,6 +119,16 @@ export class AppStore {
             this.data.projects.length
         )
           throw new Error("工作空间或项目重复或超出限制");
+        const saved = parsed.templates ?? [];
+        if (
+          !Array.isArray(saved) ||
+          saved.length > 100 ||
+          new Set(saved.map((t) => t.id)).size !== saved.length
+        )
+          throw new Error("模板列表无效");
+        this.data.templates = saved.map((t) =>
+          this.cleanTemplate(t, text(t.id, "模板 ID", 100)),
+        );
         this.data.settings = {
           ...defaults,
           ...validateSettings(parsed.settings),
@@ -132,7 +148,7 @@ export class AppStore {
           };
         });
         this.data.tasks = this.data.settings.persistHistory
-          ? parsed.tasks.slice(0, 100).map((task) => {
+          ? retainTasks(parsed.tasks, true).map((task) => {
               task.workspaceId ??= this.data.workspaces[0].id;
               if (
                 !this.data.workspaces.some((w) => w.id === task.workspaceId) ||
@@ -184,6 +200,90 @@ export class AppStore {
       }
     }
   }
+  templates(): PromptTemplate[] {
+    return structuredClone(this.data.templates);
+  }
+  private cleanTemplate(input: TemplateInput, id: string): PromptTemplate {
+    if (!this.data.workspaces.some((w) => w.id === input.workspaceId))
+      throw new Error("工作空间不存在。");
+    const body = text(input.body, "模板内容", promptLimit);
+    if (fields(body).length > 12)
+      throw new Error("每个模板最多使用 12 种变量。");
+    return {
+      id,
+      workspaceId: input.workspaceId,
+      name: text(input.name, "模板名称", 80),
+      body,
+    };
+  }
+  private replaceTemplates(templates: PromptTemplate[]) {
+    const previous = this.data.templates;
+    this.data.templates = templates;
+    try {
+      this.persist();
+    } catch (error) {
+      this.data.templates = previous;
+      throw error;
+    }
+  }
+  saveTemplate(input: TemplateInput): PromptTemplate {
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw new Error("模板参数无效。");
+    const templates = this.data.templates;
+    if (
+      input.id !== undefined &&
+      !templates.some(
+        (t) => t.id === input.id && t.workspaceId === input.workspaceId,
+      )
+    )
+      throw new Error("此工作空间中没有该模板。");
+    if (input.id === undefined && templates.length >= 100)
+      throw new Error("最多保存 100 个模板。");
+    const next = this.cleanTemplate(input, input.id ?? randomUUID());
+    this.replaceTemplates([next, ...templates.filter((t) => t.id !== next.id)]);
+    return { ...next };
+  }
+  deleteTemplate(workspaceId: string, id: string) {
+    const remaining = this.data.templates.filter(
+      (t) => t.workspaceId !== workspaceId || t.id !== id,
+    );
+    if (remaining.length === this.data.templates.length)
+      throw new Error("此工作空间中没有该模板。");
+    this.replaceTemplates(remaining);
+  }
+  organizeTask(id: string, patch: { title?: string; pinned?: boolean }) {
+    const task = this.data.tasks.find((t) => t.id === id);
+    if (!task || !["completed", "failed", "cancelled"].includes(task.status))
+      throw new Error("只能整理已结束的对话。");
+    if (
+      !patch ||
+      typeof patch !== "object" ||
+      Array.isArray(patch) ||
+      !Object.keys(patch).length ||
+      Object.keys(patch).some((k) => k !== "title" && k !== "pinned")
+    )
+      throw new Error("对话参数无效。");
+    const next = { ...task };
+    if ("title" in patch) next.title = text(patch.title, "对话标题", 100);
+    if ("pinned" in patch) {
+      if (typeof patch.pinned !== "boolean") throw new Error("置顶状态无效。");
+      if (
+        patch.pinned &&
+        !task.pinned &&
+        this.data.tasks.filter((item) => item.pinned).length >= 30
+      )
+        throw new Error("最多置顶 30 个对话。");
+      next.pinned = patch.pinned;
+    }
+    const previous = this.data.tasks;
+    this.data.tasks = previous.map((t) => (t.id === id ? next : t));
+    try {
+      this.persist();
+    } catch (error) {
+      this.data.tasks = previous;
+      throw error;
+    }
+  }
   workspaces(): Workspace[] {
     return structuredClone(this.data.workspaces);
   }
@@ -226,6 +326,9 @@ export class AppStore {
       throw new Error("至少保留一个工作空间。");
     if (this.scopeHasActive(id))
       throw new Error("请先取消工作空间中的活动任务。");
+    this.data.templates = this.data.templates.filter(
+      (t) => t.workspaceId !== id,
+    );
     this.data.workspaces = this.data.workspaces.filter((w) => w.id !== id);
     this.data.projects = this.data.projects.filter((p) => p.workspaceId !== id);
     this.data.tasks = this.data.tasks.filter((t) => t.workspaceId !== id);
@@ -404,16 +507,7 @@ export class AppStore {
     const index = this.data.tasks.findIndex((item) => item.id === task.id);
     if (index >= 0) this.data.tasks[index] = structuredClone(task);
     else this.data.tasks.unshift(structuredClone(task));
-    // Keep active tasks even when completed history exceeds its limit.
-    const active = this.data.tasks.filter((t) =>
-      ["ready", "running", "awaiting-approval"].includes(t.status),
-    );
-    const finished = this.data.tasks.filter(
-      (t) => !["ready", "running", "awaiting-approval"].includes(t.status),
-    );
-    this.data.tasks = [...active, ...finished.slice(0, 100)].sort((a, b) =>
-      b.updatedAt.localeCompare(a.updatedAt),
-    );
+    this.data.tasks = retainTasks(this.data.tasks);
     this.persist();
   }
   deleteTask(id: string): void {

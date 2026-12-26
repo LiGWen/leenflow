@@ -21,6 +21,10 @@ const api: LeenFlowAPI = {
     ipcRenderer.invoke("task:approve-tool", taskId, callId),
   writeClipboardText: (text) =>
     ipcRenderer.invoke("clipboard:write-text", text),
+  saveTemplate: (input) => ipcRenderer.invoke("template:save", input),
+  deleteTemplate: (workspaceId, id) =>
+    ipcRenderer.invoke("template:delete", workspaceId, id),
+  organizeTask: (id, patch) => ipcRenderer.invoke("task:organize", id, patch),
   saveWorkspace: (input) => ipcRenderer.invoke("workspace:save", input),
   deleteWorkspace: (id) => ipcRenderer.invoke("workspace:delete", id),
   saveProject: (input) => ipcRenderer.invoke("project:save", input),

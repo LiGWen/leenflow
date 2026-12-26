@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { promptLimit } from "../shared/templates";
 import {
   LOCALES,
   THEMES,
@@ -155,7 +156,7 @@ export function validateTaskInput(value: TaskInput): TaskInput {
         ? undefined
         : text(value.projectId, "项目", 100),
     locale: value.locale,
-    prompt: text(value.prompt, "任务内容", 24000),
+    prompt: text(value.prompt, "任务内容", promptLimit),
     mode: value.mode,
     localOnly: value.localOnly,
     preferredProviderId: value.preferredProviderId,

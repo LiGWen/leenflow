@@ -1,4 +1,31 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import {
+  BookOpen,
+  Download,
+  Pin,
+  PinOff,
+  Redo2,
+  PenLine,
+  Code2,
+  Scale,
+  Languages,
+  ClipboardList,
+  Braces,
+} from "lucide-react";
+import { appendPrompt, promptLimit } from "../shared/templates";
+import { useDrafts } from "./useDrafts";
+import { historyMatches, transcript } from "./history";
+import { byPin, retainTasks } from "../shared/retention";
+import { libraryText } from "./library-i18n";
+import TemplateLibrary from "./TemplateLibrary";
+import RenameDialog from "./RenameDialog";
 import {
   ArrowDown,
   ArrowUp,
@@ -52,8 +79,10 @@ import QuickSwitch from "./QuickSwitch";
 import TaskBoard from "./TaskBoard";
 import { workbenchText } from "./workbench-i18n";
 import "./release.css";
+import "./library.css";
 const api = window.leenflow;
 const initial: AppState = {
+  templates: [],
   plugins: [],
   providers: [],
   tasks: [],
@@ -70,7 +99,7 @@ const initial: AppState = {
     theme: "default",
     backgroundImage: "",
   },
-  version: "0.1.3",
+  version: "0.1.4",
   platform: "win32",
   secureStorageAvailable: false,
 };
@@ -118,11 +147,23 @@ export default function App() {
   const [loading, setLoading] = useState(Boolean(api));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [draft, setDraft] = useState("");
+  const {
+    current,
+    patch,
+    clear,
+    key: draftKey,
+  } = useDrafts(state, workspace, project, selected);
+  const { text: draft, mode, localOnly, preferred } = current;
+  const setDraft = (text: string) => patch({ text });
+  const setPreferred = (preferred: string) => patch({ preferred });
+  const setMode = (mode: ExecutionMode) => patch({ mode });
+  const setLocalOnly = (localOnly: boolean) => patch({ localOnly });
+  const [library, setLibrary] = useState<string | false>(false);
+  const [rename, setRename] = useState(false);
+  const [includeReplies, setIncludeReplies] = useState(false);
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [jump, setJump] = useState<{ id: string; round: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<ExecutionMode>("confirm");
-  const [localOnly, setLocalOnly] = useState(false);
-  const [preferred, setPreferred] = useState("");
   const [selectedPlugins, setSelectedPlugins] = useState<string[]>([]);
   useEffect(() => {
     setSelectedPlugins([]);
@@ -182,9 +223,6 @@ export default function App() {
         if (active) {
           setState(s);
           setWorkspace(s.workspaces[0].id);
-          setMode(s.settings.executionMode);
-          setLocalOnly(s.settings.localOnly);
-          setPreferred(s.settings.preferredProviderId);
         }
       })
       .catch(handleError)
@@ -193,9 +231,10 @@ export default function App() {
       if (active)
         setState((s) => ({
           ...s,
-          tasks: [task, ...s.tasks.filter((item) => item.id !== task.id)].sort(
-            (a, b) => b.updatedAt.localeCompare(a.updatedAt),
-          ),
+          tasks: retainTasks([
+            task,
+            ...s.tasks.filter((item) => item.id !== task.id),
+          ]),
         }));
     });
     return () => {
@@ -244,11 +283,70 @@ export default function App() {
       previous?.focus();
     };
   }, [Boolean(editor), Boolean(scopeEditor)]);
-  const scoped = state.tasks.filter(
-    (task) =>
-      (task.workspaceId ?? state.workspaces[0].id) === workspace &&
-      (project === "*" ||
-        (project === "" ? !task.projectId : task.projectId === project)),
+  const scoped = useMemo(
+    () =>
+      state.tasks.filter(
+        (task) =>
+          (task.workspaceId ?? state.workspaces[0].id) === workspace &&
+          (project === "*" ||
+            (project === "" ? !task.projectId : task.projectId === project)),
+      ),
+    [state.tasks, state.workspaces, workspace, project],
+  );
+  const deferred = useDeferredValue(query);
+  const matches = useMemo(
+    () =>
+      page === "history"
+        ? historyMatches(scoped, deferred, includeReplies, pinnedOnly)
+        : [],
+    [page, scoped, deferred, includeReplies, pinnedOnly],
+  );
+  const l = (key: Parameters<typeof libraryText>[1]) =>
+    libraryText(locale, key);
+  const focusAfterInsert = useRef(false);
+  useEffect(() => {
+    if (!focusAfterInsert.current) return;
+    focusAfterInsert.current = false;
+    const area = textarea.current;
+    area?.focus();
+    area?.setSelectionRange(draft.length, draft.length);
+  }, [draft, library]);
+  const insert = (value: string) => {
+    const combined = appendPrompt(draft, value);
+    if (combined === null) {
+      setError(l("full"));
+      return;
+    }
+    focusAfterInsert.current = true;
+    setDraft(combined);
+    setLibrary(false);
+  };
+  const organize = async (
+    id: string,
+    changes: { title?: string; pinned?: boolean },
+  ) => {
+    await api!.organizeTask(id, changes);
+    setState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((item) =>
+        item.id === id ? { ...item, ...changes } : item,
+      ),
+    }));
+  };
+  const pinButton = (item: AgentTask) => (
+    <button
+      className={`icon-button ${item.pinned ? "pinned" : ""}`}
+      title={l(item.pinned ? "unpin" : "pin")}
+      aria-label={l(item.pinned ? "unpin" : "pin")}
+      disabled={
+        !api || !["completed", "failed", "cancelled"].includes(item.status)
+      }
+      onClick={() =>
+        void perform(() => organize(item.id, { pinned: !item.pinned }))
+      }
+    >
+      {item.pinned ? <PinOff size={16} /> : <Pin size={16} />}
+    </button>
   );
   const task = state.tasks.find((item) => item.id === selected);
   const active =
@@ -259,10 +357,22 @@ export default function App() {
   useEffect(() => {
     if (following && scroller.current)
       scroller.current.scrollTop = scroller.current.scrollHeight;
-  }, [task, following]);
+  }, [task, following, page]);
   useEffect(() => {
-    setFollowing(true);
-  }, [selected]);
+    if (!jump || jump.id !== selected || page !== "chat") return;
+    const target = scroller.current?.querySelectorAll<HTMLElement>(
+      ".conversation-round",
+    )[jump.round];
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+    setFollowing(false);
+    setJump(null);
+  }, [jump, selected, page]);
+  useEffect(() => {
+    setQuery("");
+    setIncludeReplies(false);
+    setPinnedOnly(false);
+  }, [workspace, project]);
   useEffect(() => {
     setApproval("");
   }, [selected, task?.status]);
@@ -274,10 +384,6 @@ export default function App() {
   const newChat = () => {
     setSelectedPlugins([]);
     setSelected("");
-    setDraft("");
-    setLocalOnly(state.settings.localOnly);
-    setMode(state.settings.executionMode);
-    setPreferred(state.settings.preferredProviderId);
     setPage("chat");
     setFollowing(true);
     setTimeout(() => textarea.current?.focus(), 0);
@@ -288,20 +394,19 @@ export default function App() {
     setProject(item.projectId ?? "");
     setSelected(item.id);
     setPage("chat");
-    setDraft("");
-    setMode(item.mode);
-    setLocalOnly(item.localOnly);
     setFollowing(true);
   };
+  const enabled = state.providers.filter(
+    (p) => p.enabled && (!(task?.localOnly || localOnly) || p.local),
+  );
+  const missingModel = Boolean(
+    preferred && !enabled.some((p) => p.id === preferred),
+  );
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!api || busy || active || !draft.trim()) return;
-    if (
-      !state.providers.some(
-        (p) => p.enabled && (!(task?.localOnly || localOnly) || p.local),
-      )
-    ) {
-      setError(t("noModels"));
+    if (missingModel || !enabled.length) {
+      setError(missingModel ? l("missing") : t("noModels"));
       return;
     }
     setBusy(true);
@@ -329,7 +434,7 @@ export default function App() {
       setSelected(next.id);
       setSelectedPlugins([]);
       setPage("chat");
-      setDraft("");
+      clear(next.id);
       setFollowing(true);
       await api.startTask(next.id);
     } catch (e) {
@@ -358,12 +463,10 @@ export default function App() {
     setWorkspace(id);
     setProject("*");
     setSelected("");
-    setDraft("");
   };
   const chooseProject = (id: string) => {
     setProject(id);
     setSelected("");
-    setDraft("");
   };
   const deleteScope = async (
     kind: "workspace" | "project",
@@ -372,7 +475,7 @@ export default function App() {
     if (
       !api ||
       !window.confirm(
-        `${t("confirmDelete")}\n${value.name}\n${t("deleteScope")}`,
+        `${t("confirmDelete")}\n${value.name}\n${t("deleteScope")}${kind === "workspace" && state.templates.some((template) => template.workspaceId === value.id) ? `\n${t("remove")} · ${l("library")} (${state.templates.filter((template) => template.workspaceId === value.id).length})` : ""}`,
       )
     )
       return;
@@ -422,9 +525,6 @@ export default function App() {
       if (selected === item.id) setSelected("");
       await refresh();
     });
-  const enabled = state.providers.filter(
-    (p) => p.enabled && (!(task?.localOnly || localOnly) || p.local),
-  );
   const currentStep = task?.toolCalls?.some(
     (call) => call.status === "awaiting-approval",
   )
@@ -611,7 +711,7 @@ export default function App() {
               className={page === id ? "selected" : ""}
               onClick={() => {
                 setPage(id);
-                if (id !== "chat") setSelected("");
+                if (id !== "chat") setSelectedPlugins([]);
               }}
             >
               <Icon size={18} />
@@ -628,17 +728,21 @@ export default function App() {
           <small>{scoped.length}</small>
         </div>
         <div className="recent-conversations">
-          {scoped.slice(0, 6).map((item) => (
-            <button
-              key={item.id}
-              className={selected === item.id ? "selected" : ""}
-              onClick={() => openTask(item)}
-            >
-              <MessageSquare size={14} />
-              <span>{item.title}</span>
-              {item.status === "running" && <i className="live-dot" />}
-            </button>
-          ))}
+          {scoped
+            .slice()
+            .sort(byPin)
+            .slice(0, 6)
+            .map((item) => (
+              <button
+                key={item.id}
+                className={selected === item.id ? "selected" : ""}
+                onClick={() => openTask(item)}
+              >
+                {item.pinned ? <Pin size={14} /> : <MessageSquare size={14} />}
+                <span>{item.title}</span>
+                {item.status === "running" && <i className="live-dot" />}
+              </button>
+            ))}
           {!scoped.length && <p>{t("noHistory")}</p>}
         </div>
         <footer>
@@ -725,6 +829,34 @@ export default function App() {
                       <span className={`status ${task.status}`}>
                         {status(task.status)}
                       </span>
+                      {pinButton(task)}
+                      <button
+                        className="icon-button"
+                        title={t("rename")}
+                        aria-label={t("rename")}
+                        disabled={active}
+                        onClick={() => setRename(true)}
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        title={l("export")}
+                        aria-label={l("export")}
+                        disabled={active || !api}
+                        onClick={() =>
+                          void perform(async () => {
+                            if (
+                              await api!.exportArtifact(
+                                transcript(task, locale),
+                              )
+                            )
+                              setNotice(t("exported"));
+                          })
+                        }
+                      >
+                        <Download size={16} />
+                      </button>
                       <button
                         className="icon-button"
                         aria-label={t("deleteConversation")}
@@ -747,7 +879,12 @@ export default function App() {
                       }}
                     >
                       {rounds.map((round, index) => (
-                        <section className="conversation-round" key={round.id}>
+                        <section
+                          className="conversation-round"
+                          key={round.id}
+                          tabIndex={-1}
+                          aria-label={`${t("round")} ${index + 1}`}
+                        >
                           <div className="user-message">
                             <span className="message-avatar">
                               {t("you").slice(0, 1)}
@@ -758,6 +895,15 @@ export default function App() {
                                 <small>
                                   {t("round")} {index + 1}
                                 </small>
+                                <button
+                                  className="icon-button"
+                                  aria-label={`${l("reuse")} ${index + 1}`}
+                                  title={l("reuse")}
+                                  disabled={busy || active}
+                                  onClick={() => insert(round.prompt)}
+                                >
+                                  <Redo2 size={14} />
+                                </button>
                               </div>
                               <p>{round.prompt}</p>
                             </div>
@@ -927,20 +1073,36 @@ export default function App() {
                     <h1>{t("welcome")}</h1>
                     <p>{t("welcomeText")}</p>
                     <div className="suggestions">
-                      {(["writing", "coding", "analysis"] as const).map(
-                        (key, index) => (
+                      {(
+                        [
+                          ["writing", PenLine],
+                          ["coding", Code2],
+                          ["analysis", Scale],
+                          ["notes", ClipboardList],
+                          ["review", Braces],
+                          ["translate", Languages],
+                        ] as const
+                      ).map(([key, Icon]) => {
+                        const fill =
+                          key === "notes" ||
+                          key === "review" ||
+                          key === "translate";
+                        return (
                           <button
                             key={key}
-                            onClick={() => {
-                              setDraft(t(`${key}Prompt` as MessageKey));
-                              textarea.current?.focus();
-                            }}
+                            disabled={busy || !api}
+                            onClick={() =>
+                              fill
+                                ? setLibrary(key)
+                                : insert(t(`${key}Prompt` as MessageKey))
+                            }
                           >
-                            <strong>{t(key)}</strong>
-                            <ArrowUp size={17} />
+                            <Icon size={18} />
+                            <strong>{fill ? l(key) : t(key)}</strong>
+                            <ArrowUp size={15} />
                           </button>
-                        ),
-                      )}
+                        );
+                      })}
                     </div>
                     <p className="small-note">{t("projectHint")}</p>
                   </div>
@@ -954,6 +1116,35 @@ export default function App() {
                     disabled={!api || busy || Boolean(active)}
                     localOnly={task?.localOnly || localOnly}
                   />
+                  <div className="draft-strip">
+                    <button
+                      type="button"
+                      disabled={!api || busy || active}
+                      onClick={() => setLibrary("")}
+                    >
+                      <BookOpen size={15} />
+                      {l("library")}
+                    </button>
+                    {draft && (
+                      <>
+                        <span>
+                          {l("draft")} · {draft.length} / {promptLimit}
+                        </span>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          disabled={busy || active}
+                          aria-label={l("clear")}
+                          title={l("clear")}
+                          onClick={() => {
+                            if (window.confirm(`${l("clear")}?`)) clear();
+                          }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
                   <label className="sr-only" htmlFor="prompt">
                     {t("prompt")}
                   </label>
@@ -961,7 +1152,8 @@ export default function App() {
                     ref={textarea}
                     id="prompt"
                     value={draft}
-                    maxLength={24000}
+                    key={draftKey}
+                    maxLength={promptLimit}
                     placeholder={task ? t("followUp") : t("placeholder")}
                     disabled={!api || busy || Boolean(active)}
                     onChange={(e) => setDraft(e.target.value)}
@@ -983,6 +1175,11 @@ export default function App() {
                       disabled={Boolean(active)}
                       onChange={(e) => setPreferred(e.target.value)}
                     >
+                      {missingModel && (
+                        <option value={preferred} disabled>
+                          {l("missing")}
+                        </option>
+                      )}
                       <option value="">{t("recommend")}</option>
                       {enabled.map((p) => (
                         <option value={p.id} key={p.id}>
@@ -1027,7 +1224,11 @@ export default function App() {
                         className="primary send-button"
                         type="submit"
                         disabled={
-                          !api || !draft.trim() || busy || !enabled.length
+                          !api ||
+                          !draft.trim() ||
+                          busy ||
+                          !enabled.length ||
+                          missingModel
                         }
                         aria-label={t("send")}
                       >
@@ -1091,42 +1292,72 @@ export default function App() {
                     onChange={(e) => setQuery(e.target.value)}
                   />
                 </div>
-                <div className="history-list">
-                  {scoped
-                    .filter((item) =>
-                      `${item.title} ${item.prompt}`
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                    )
-                    .map((item) => (
-                      <article key={item.id}>
-                        <button onClick={() => openTask(item)}>
-                          <MessageSquare size={20} />
-                          <div>
-                            <h3>{item.title}</h3>
-                            <p>{item.prompt}</p>
-                            <small>
-                              {date(item.updatedAt)} ·{" "}
-                              {(item.turns?.length ?? 0) + 1} {t("round")}
-                            </small>
-                          </div>
-                          <span className={`status ${item.status}`}>
-                            {status(item.status)}
-                          </span>
-                        </button>
-                        <button
-                          className="icon-button"
-                          aria-label={`${t("remove")} ${item.title}`}
-                          onClick={() => deleteTask(item)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </article>
-                    ))}
-                  {!scoped.length && (
+                <div className="history-filters">
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={pinnedOnly}
+                      onChange={(e) => setPinnedOnly(e.target.checked)}
+                    />
+                    {l("pinned")}
+                  </label>
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={includeReplies}
+                      onChange={(e) => setIncludeReplies(e.target.checked)}
+                    />
+                    {l("replies")}
+                  </label>
+                  <small>
+                    {matches.length} / {scoped.length}
+                  </small>
+                </div>
+                <div className="history-list" aria-busy={deferred !== query}>
+                  {matches.map(({ task: item, preview, round }) => (
+                    <article key={item.id}>
+                      <button
+                        onClick={() => {
+                          openTask(item);
+                          if (round !== undefined)
+                            setJump({ id: item.id, round });
+                        }}
+                      >
+                        <MessageSquare size={20} />
+                        <div>
+                          <h3>{item.title}</h3>
+                          <p>
+                            {round !== undefined &&
+                              `${t("round")} ${round + 1} · `}
+                            {preview}
+                          </p>
+                          <small>
+                            {date(item.updatedAt)} ·{" "}
+                            {(item.turns?.length ?? 0) + 1} {t("round")}
+                          </small>
+                        </div>
+                        <span className={`status ${item.status}`}>
+                          {status(item.status)}
+                        </span>
+                      </button>
+                      {pinButton(item)}
+                      <button
+                        className="icon-button"
+                        aria-label={`${t("remove")} ${item.title}`}
+                        onClick={() => deleteTask(item)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </article>
+                  ))}
+                  {!matches.length && (
                     <div className="empty-state">
                       <History size={32} />
-                      <p>{t("noHistory")}</p>
+                      <p>
+                        {scoped.length
+                          ? workbenchText(locale, "noResults")
+                          : t("noHistory")}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -1233,7 +1464,6 @@ export default function App() {
                             void perform(async () => {
                               if (window.confirm(t("confirmDelete"))) {
                                 await api!.deleteProvider(p.id);
-                                if (preferred === p.id) setPreferred("");
                                 await refresh();
                               }
                             })
@@ -1705,6 +1935,27 @@ export default function App() {
             </form>
           </section>
         </div>
+      )}
+      {library !== false && api && workspaceData && (
+        <TemplateLibrary
+          initialSelection={library}
+          api={api}
+          locale={locale}
+          workspace={workspaceData}
+          templates={state.templates}
+          draft={draft}
+          onInsert={insert}
+          onChanged={refresh}
+          onClose={() => setLibrary(false)}
+        />
+      )}
+      {rename && task && (
+        <RenameDialog
+          locale={locale}
+          title={task.title}
+          onSave={(title) => organize(task.id, { title })}
+          onClose={() => setRename(false)}
+        />
       )}
       {quickSwitch && (
         <QuickSwitch

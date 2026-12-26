@@ -111,6 +111,7 @@ export interface TaskStep {
 }
 
 export interface AgentTask {
+  pinned?: boolean;
   plugins?: PluginSnapshot[];
   toolCalls?: ToolAudit[];
   workspaceId?: string;
@@ -150,7 +151,16 @@ export interface DiscoveryItem {
   models: string[];
 }
 
+export interface PromptTemplate {
+  id: string;
+  workspaceId: string;
+  name: string;
+  body: string;
+}
+export type TemplateInput = Omit<PromptTemplate, "id"> & { id?: string };
+
 export interface AppState {
+  templates: PromptTemplate[];
   plugins: Plugin[];
   workspaces: Workspace[];
   projects: Project[];
@@ -169,6 +179,12 @@ export interface ConnectionResult {
 }
 
 export interface LeenFlowAPI {
+  saveTemplate(input: TemplateInput): Promise<PromptTemplate>;
+  deleteTemplate(workspaceId: string, id: string): Promise<void>;
+  organizeTask(
+    id: string,
+    patch: { title?: string; pinned?: boolean },
+  ): Promise<void>;
   saveMcpPlugin(input: PluginInput): Promise<Plugin>;
   deletePlugin(id: string): Promise<void>;
   setPluginEnabled(id: string, enabled: boolean): Promise<Plugin>;

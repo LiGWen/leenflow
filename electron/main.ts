@@ -107,6 +107,7 @@ async function initialize(): Promise<void> {
     });
   const id = (value: unknown) => text(value, "ID", 100);
   handle("app:state", () => ({
+    templates: store.templates(),
     plugins: plugins.list(),
     workspaces: store.workspaces(),
     projects: store.projects(),
@@ -210,6 +211,13 @@ async function initialize(): Promise<void> {
   );
   handle("clipboard:write-text", (value) =>
     clipboard.writeText(validateClipboardText(value)),
+  );
+  handle("template:save", (input) => store.saveTemplate(input));
+  handle("template:delete", (workspace, value) =>
+    store.deleteTemplate(id(workspace), id(value)),
+  );
+  handle("task:organize", (value, patch) =>
+    store.organizeTask(id(value), patch),
   );
   handle("workspace:save", (input) => store.saveWorkspace(input));
   handle("workspace:delete", (value) => store.deleteWorkspace(id(value)));

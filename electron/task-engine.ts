@@ -149,6 +149,7 @@ export class TaskEngine {
     Object.assign(next, scope, {
       id: previous.id,
       title: previous.title,
+      pinned: previous.pinned,
       createdAt: previous.createdAt,
       locale: input.locale ?? previous.locale ?? this.store.settings().locale,
       plugins: this.pluginSnapshot({

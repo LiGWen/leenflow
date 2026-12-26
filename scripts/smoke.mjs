@@ -399,6 +399,80 @@ try {
   await window
     .getByRole("heading", { name: "写一段产品介绍", exact: true })
     .waitFor();
+  const requestCount = requests.length;
+  const button = (name) => window.getByRole("button", { name, exact: true });
+  const prompt = window.locator("#prompt");
+  await button("置顶对话").click();
+  await button("取消置顶").waitFor();
+  await button("重命名").click();
+  await window.getByRole("dialog").locator("input").fill("归档示例");
+  await button("保存").click();
+  await window.getByRole("heading", { name: "归档示例" }).waitFor();
+  await button("导出对话文本").click();
+  await window.getByRole("status").filter({ hasText: "文件已保存" }).waitFor();
+  assert.match(
+    await readFile(exportedFile, "utf8"),
+    /归档示例[\s\S]+产品介绍[\s\S]+请继续解释/,
+  );
+  await button("复用问题 1").click();
+  assert.equal(await prompt.inputValue(), "写一段产品介绍");
+  await prompt.fill("未发送的追问");
+  assert.equal(await prompt.inputValue(), "未发送的追问");
+  await window.locator(".composer-controls input[type=checkbox]").check();
+  await button("新建对话").click();
+  assert.equal(await prompt.inputValue(), "");
+  await prompt.fill("独立草稿");
+  await button("提示词库").click();
+  const library = window.getByRole("dialog");
+  await button("用草稿创建").click();
+  assert.equal(await library.locator("textarea").inputValue(), "独立草稿");
+  await library.getByLabel("名称").fill("本地复盘");
+  await library
+    .locator("textarea")
+    .fill("总结 {{项目名称}}，列出 {{项目名称}} 的进展");
+  await button("保存").click();
+  await library.getByRole("heading", { name: "本地复盘" }).waitFor();
+  assert.equal(await button("填入输入框").isDisabled(), true);
+  await library.getByLabel("项目名称").fill("示例");
+  assert.equal(
+    await library.locator("pre").innerText(),
+    "总结 示例，列出 示例 的进展",
+  );
+  await window.screenshot({
+    path: join(process.cwd(), "release", `ui-${version}-library.png`),
+  });
+  await button("填入输入框").click();
+  assert.equal(
+    await prompt.inputValue(),
+    "独立草稿\n\n总结 示例，列出 示例 的进展",
+  );
+  await button("对话记录").click();
+  await window.getByLabel("仅置顶").check();
+  await window.getByLabel("搜索对话").fill("桌面端集成测试");
+  await window.locator(".history-list .empty-state").waitFor();
+  await window.getByLabel("搜索回答正文").check();
+  await window.locator(".history-list article button").first().click();
+  await window.waitForFunction(
+    () =>
+      document.activeElement ===
+      document.querySelectorAll(".conversation-round")[1],
+  );
+  assert.equal(await prompt.inputValue(), "未发送的追问");
+  assert.equal(
+    await window.locator(".composer-controls input[type=checkbox]").isChecked(),
+    true,
+  );
+  await button("新建对话").click();
+  assert.ok((await prompt.inputValue()).startsWith("独立草稿"));
+  assert.equal(
+    requests.length,
+    requestCount,
+    "Draft or template sent a request without consent",
+  );
+  await prompt.fill("");
+  console.log(
+    "PASS: scoped drafts, templates, variable preview, history pin/rename/body match/jump and real transcript export",
+  );
   const boardPending = await window.evaluate(async () => {
     const api = globalThis.leenflow;
     const provider = (await api.getState()).providers[0];
@@ -455,6 +529,13 @@ try {
         ?.textContent === "界面工作空间",
   );
   assert.equal(await window.locator(".recent-conversations button").count(), 0);
+  await window.locator(".new-conversation").click();
+  assert.equal(await prompt.inputValue(), "");
+  await button("会议纪要").click();
+  await library.getByLabel("会议记录").waitFor();
+  assert.equal(await library.getByText("本地复盘").count(), 0);
+  await window.keyboard.press("Escape");
+  await prompt.fill("另一个空间的草稿");
   await window.getByRole("button", { name: "快速切换", exact: false }).click();
   assert.equal(
     await window.getByRole("dialog").getByRole("option").count(),
@@ -492,6 +573,19 @@ try {
   await window
     .getByRole("button", { name: "重命名项目", exact: true })
     .waitFor();
+  await window.locator(".new-conversation").click();
+  assert.equal(await prompt.inputValue(), "");
+  await prompt.fill("项目草稿");
+  await button("全部项目").click();
+  assert.equal(await prompt.inputValue(), "另一个空间的草稿");
+  await button("重命名项目").click();
+  assert.equal(await prompt.inputValue(), "项目草稿");
+  const configText = await readFile(join(profile, "leenflow.json"), "utf8");
+  assert.ok(configText.includes("本地复盘"));
+  assert.doesNotMatch(
+    configText,
+    /项目草稿|未发送的追问|另一个空间的草稿|独立草稿/,
+  );
   const originalWorkspace = await window.evaluate(
     async () => (await globalThis.leenflow.getState()).workspaces[0].id,
   );
@@ -585,6 +679,17 @@ try {
       locale,
     );
     await window.getByRole("heading", { name: label, exact: true }).waitFor();
+    await window.locator(".lf-sidebar nav button").first().click();
+    await window.locator(".draft-strip button").first().click();
+    await window.locator(".template-library[open]").waitFor();
+    assert.equal(await window.locator(".template-list button").count(), 7);
+    assert.ok(
+      await window
+        .locator(".template-library")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      `Library overflow ${locale}`,
+    );
+    await window.keyboard.press("Escape");
     await window.locator(".lf-sidebar nav button").nth(1).click();
     await window.locator(".task-board-page h1").waitFor();
     assert.equal(await window.locator(".board-lane").count(), 4);
