@@ -1,10 +1,16 @@
 # 灵流研发进度
 
-> 当前状态以 0.1.4 章节和对应验证记录为准。旧版记录保留作为历史，不能覆盖现有能力或权限。
+> 当前状态以 0.1.5 章节和对应验证记录为准。旧版记录保留作为历史，不能覆盖现有能力或权限。
 
 记录日期：2026-12-26。
 
-## 0.1.4 提示词与对话整理（当前轮）
+## 0.1.5 工作台（当前轮）
+
+- `release-0.1.5` 基于 `ab8758e`。新增模型对比、按连接汇总用量、逐节点确认工作流、插件搜索筛选、知识库和编程空间。具体权限、临时数据生命周期和验证方法见 `docs/release-0.1.5.md`。
+- `electron/knowledge.ts`、`office.ts` 处理受限文件导入，`src/pdf.ts` 在本机提取 PDF，`src/LocalFiles.tsx` 提供预览、转入草稿和差异另存；`shared/usage.ts` 仅记录选定的数值指标。
+- Windows 本机通过 `npm test`（186 项）、`npm run test:desktop`、`npm run dist:win`（含类型检查和构建）、`npm run test:packaged`、`node scripts/smoke-studio.mjs --packaged`。本地未签名 x64 安装程序 135.3 MiB，SHA-256 `DF1D2E86D0ED18F3A219797E76FBA77F65522E8D85DF5938A25CD0901572A967`，仅适用于本地该次构建。未在干净系统安装，云端产物另行核实。
+
+## 0.1.4 提示词与对话整理（历史）
 
 - 用户授权继续丰富灵流。基于 `d7bbc00` 创建 `release-0.1.4`，实现提交 `afb3a1d` 已推送；未修改 main 和旧分支。版本号 0.1.4，无新增 npm 依赖。
 - `src/TemplateLibrary.tsx`、`shared/templates.ts`、`electron/store.ts`：工作空间模板、12种命名变量、填空预览、从草稿保存、显式明文存储；不执行表达式或自动发送。六个首页入口，八语言。

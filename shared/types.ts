@@ -94,6 +94,7 @@ export interface Settings {
 }
 
 export interface TaskStep {
+  requests?: import('./usage').Meter[];
   id: string;
   title: string;
   instruction: string;
@@ -178,7 +179,19 @@ export interface ConnectionResult {
   models: string[];
 }
 
+export interface ComparisonInput {
+  workspaceId: string;
+  projectId?: string;
+  locale: Locale;
+  localOnly: boolean;
+  prompt: string;
+  recipients: Pick<Provider, 'id' | 'kind' | 'model' | 'name' | 'baseUrl'>[];
+}
+
 export interface LeenFlowAPI {
+  compareModels(input: ComparisonInput): Promise<string[]>;
+  importKnowledge(): Promise<import('./knowledge').KnowledgeDocument | null>;
+  importCodeFiles(): Promise<import('./knowledge').CodeFile[]>;
   saveTemplate(input: TemplateInput): Promise<PromptTemplate>;
   deleteTemplate(workspaceId: string, id: string): Promise<void>;
   organizeTask(

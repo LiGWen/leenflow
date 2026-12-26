@@ -1,0 +1,74 @@
+import { _electron as electron } from 'playwright-core';
+import {mkdtemp,rm,writeFile,readFile,mkdir} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {crc32} from 'node:zlib';
+import assert from 'node:assert/strict';
+
+// Minimal self-contained fixtures. Do not open any user documents during tests.
+function zip(entries){
+ const files=[],directory=[];let offset=0;
+ for(const [name,xml] of Object.entries(entries)){
+  const body=Buffer.from(xml),filename=Buffer.from(name),header=Buffer.alloc(30),record=Buffer.alloc(46);
+  header.writeUInt32LE(0x04034b50);header.writeUInt16LE(20,4);header.writeUInt32LE(crc32(body),14);header.writeUInt32LE(body.length,18);header.writeUInt32LE(body.length,22);header.writeUInt16LE(filename.length,26);
+  record.writeUInt32LE(0x02014b50);record.writeUInt16LE(20,4);header.copy(record,6,4,30);record.writeUInt32LE(offset,42);
+  directory.push(record,filename);files.push(header,filename,body);offset+=header.length+filename.length+body.length;
+ }
+ const end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(directory.length/2,8);end.writeUInt16LE(directory.length/2,10);end.writeUInt32LE(Buffer.concat(directory).length,12);end.writeUInt32LE(offset,16);
+ return Buffer.concat([...files,...directory,end]);
+}
+function samplePdf(){
+ const stream='BT /F1 12 Tf 30 60 Td (Bookstore PDF) Tj ET';
+ const parts=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 100] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+ let pdf='%PDF-1.4\n';let xref='xref\n0 6\n0000000000 65535 f \n';
+ parts.forEach((part,i)=>{xref+=`${String(pdf.length).padStart(10,'0')} 00000 n \n`;pdf+=`${i+1} 0 obj\n${part}\nendobj\n`;});
+ return pdf+xref+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF`;
+}
+const profile=await mkdtemp(join(tmpdir(),'lf-studio-'));const seen=[];
+const server=createServer(async(req,res)=>{let body='';for await(const chunk of req)body+=chunk;
+ if(req.url!=='/v1/chat/completions'){res.writeHead(404).end();return;}
+ const request=JSON.parse(body);seen.push(request);res.writeHead(200,{'Content-Type':'text/event-stream'});
+ res.write(`data: ${JSON.stringify({choices:[{delta:{content:request.model+' Bookstore'}}]})}\n\n`);
+ res.end('data: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":4,"total_tokens":13,"cost_usd":0.002}}\n\ndata: [DONE]\n\n');});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));let app;
+try{
+ const packaged=process.argv.includes('--packaged');
+ app=await electron.launch({...(packaged?{executablePath:join(process.cwd(),'release','win-unpacked','LeenFlow.exe')}:{}),args:[...(packaged?[]:['.']),`--user-data-dir=${profile}`],env:{...process.env,ELECTRON_RUN_AS_NODE:'',LEENFLOW_SMOKE_PROFILE:profile}});
+ const page=await app.firstWindow();page.setDefaultTimeout(7000);await page.locator('#prompt').waitFor();
+ assert.equal(await app.evaluate(({app})=>app.getPath('userData')),profile);
+ const ids=await page.evaluate(async port=>{const api=window.leenflow;const st=await api.getState();if(st.tasks.length||st.providers.length)throw Error('Isolated profile required');
+ const ids=[];for(const model of ['Notebook','Summarizer','Reader']){const p=await api.saveProvider({name:model,kind:'openai-compatible',baseUrl:`http://127.0.0.1:${port}/v1`,model,enabled:true});ids.push(p.id);}
+ await api.updateSettings({localOnly:true});return ids;},server.address().port);
+ await page.reload();await page.locator('#prompt').waitFor();await page.setViewportSize({width:1024,height:800});
+ const nav=id=>page.locator(`[data-page="${id}"]`).click();const button=name=>page.getByRole('button',{name,exact:true});
+ const shots=process.argv.includes('--shots');if(shots)await mkdir('release',{recursive:true});
+ const shot=async id=>{if(shots)await page.screenshot({path:`release/ui-0.1.5-${id}.png`});};
+ await nav('compare');const compare=page.locator('.compare-page');await compare.locator('textarea').fill('整理读书会的分工');
+ for(const c of await compare.locator('input').all())await c.check();assert.equal(seen.length,0);
+ await compare.locator('.compare-send').click();await compare.locator('.compare-answer .status.completed').nth(2).waitFor();assert.equal(seen.length,3);assert.equal(new Set(seen.map(r=>r.model)).size,3);assert.equal(new Set(seen.map(r=>JSON.stringify(r.messages))).size,1);await shot('compare');
+ await nav('usage');assert.equal(await page.locator('.usage-group').count(),3);assert.ok((await page.locator('.usage-group').first().innerText()).includes('0.002'));
+ await nav('plugins');const filter=page.locator('.catalog-toolbar');await filter.locator('input').fill('NO-SUCH-PLUGIN');assert.equal(await page.locator('.plugin-card').count(),0);await button('重置').click();await filter.locator('select').first().selectOption('skill');assert.ok(await page.locator('.plugin-card').count()>=2);
+ await page.locator('.plugin-card').first().getByRole('button',{name:'启用',exact:true}).click();await page.locator('.plugin-card').first().getByText('已启用',{exact:true}).waitFor();
+ await nav('flow');const flow=page.locator('.flow-page');await flow.locator('textarea').fill('周末读书会');await button('插件节点').click();await button('包含关键词').click();
+ const nodes=flow.locator('.flow-node');await nodes.nth(2).locator('.flow-handle').dragTo(nodes.nth(1));
+ await nodes.nth(1).getByLabel('包含关键词').fill('Bookstore');await nodes.nth(0).locator('select').selectOption(ids[0]);await nodes.nth(0).locator('input').fill('写一份提纲');await nodes.nth(2).locator('select').first().selectOption(ids[1]);await nodes.nth(2).locator('select').last().selectOption({index:1});await nodes.nth(2).locator('input').fill('检查内容');await shot('flow');
+ await flow.locator('.flow-preview').click();await flow.locator('.flow-run').click();await flow.locator('.flow-review .primary').click();assert.equal(seen.length,3);await button('确认并执行这一步').click();await page.locator('.conversation-heading .completed').waitFor();
+ await nav('flow');await flow.locator('.flow-review pre').getByText('Notebook Bookstore',{exact:false}).or(flow.locator('.flow-review pre').filter({hasText:'Notebook Bookstore'})).first().waitFor();await flow.locator('.flow-run').click();await flow.locator('.flow-review .primary').click();assert.equal(seen.length,4);await button('确认并执行这一步').click();await page.locator('.conversation-heading .completed').waitFor();assert.equal(seen.length,5);assert.ok(seen.at(-1).messages.some(m=>m.content.includes('Notebook Bookstore')));await nav('flow');await flow.locator('.flow-review pre').filter({hasText:'Summarizer Bookstore'}).waitFor();
+ const pick=async(name,data)=>{const file=join(profile,name);await writeFile(file,data);await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},file);await button('导入文件').click();};
+ await nav('knowledge');const knowledge=page.locator('.knowledge-page');
+ for(const [name,data] of [['notes.md','Bookstore notes'],['office.docx',zip({'word/document.xml':'<w:document xmlns:w="urn:word"><w:p><w:t>Bookstore Word</w:t></w:p></w:document>'})],['sheet.xlsx',zip({'xl/sharedStrings.xml':'<sst><si><t>Bookstore Excel</t></si></sst>','xl/worksheets/sheet1.xml':'<worksheet><row><c r="A1" t="s"><v>0</v></c></row></worksheet>'})],['demo.pdf',samplePdf()]]){
+  await pick(name,data);await knowledge.locator('.doc-row').filter({hasText:name}).waitFor({timeout:18000});
+ }
+ await knowledge.locator('input[type=search]').fill('Bookstore');assert.equal(await knowledge.locator('.doc-hit').count(),4);await knowledge.locator('.doc-hit').first().click();await knowledge.locator('textarea').fill('总结活动');await knowledge.locator('.stage-text button').click();await shot('knowledge');await knowledge.locator('.stage-text button').click();const prompt=page.locator('#prompt');assert.match(await prompt.inputValue(),/Bookstore notes/);assert.doesNotMatch(await prompt.inputValue(),/Bookstore Word/);assert.equal(seen.length,5);
+ await nav('code');await pick('hello.ts','const greeting = 1;');const code=page.locator('.code-page');await code.locator('.source-editor').fill('const greeting = 2;');await button('修改差异').click();assert.equal(await code.locator('.added').count(),1);assert.equal(await code.locator('.removed').count(),1);await shot('code');
+ const dest=join(profile,'second.ts');await app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath});},dest);
+ await code.locator('.code-diff input').check();await button('另存为…').click();await code.getByText('文件已保存').waitFor();assert.equal(await readFile(dest,'utf8'),'const greeting = 2;');assert.equal(await readFile(join(profile,'hello.ts'),'utf8'),'const greeting = 1;');
+ await code.locator('textarea').last().fill('解释代码');await code.locator('.stage-text button').click();await code.locator('.stage-text button').click();await page.getByRole('alert').waitFor();await nav('chat');assert.match(await prompt.inputValue(),/Bookstore notes/);assert.equal(seen.length,5);
+ for(const locale of ['en','de','fr','ja','ko','es','zh-TW','zh-CN']){
+  await page.locator('.lf-topbar select').selectOption(locale);await page.waitForFunction(l=>document.documentElement.lang===l,locale);
+  await page.setViewportSize({width:940,height:720});
+  for(const view of ['compare','knowledge','flow','code','usage','plugins']){await nav(view);assert.ok(await page.locator('.page-content:visible').evaluate(el=>el.scrollWidth<=el.clientWidth+1),`${view} overflow: ${locale}`);}
+ }
+ console.log('PASS: 3-way compare, reported usage, catalog, drag/condition/plugin approvals, PDF/DOCX/XLSX/MD, reviewed draft, source diff/save, 8 locales.');
+}finally{await app?.close();server.closeAllConnections();server.close();await rm(profile,{recursive:true,force:true,maxRetries:5});}

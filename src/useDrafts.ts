@@ -91,5 +91,14 @@ export function useDrafts(
         ),
     );
   }, [state.settings.localOnly, state.settings.executionMode]);
-  return { current, patch, clear, key };
+  // Never attach imported text to an unrelated conversation or replace an unsent draft.
+  function stageNew(text: string) {
+    const dest = { ...scope, selected: '' };
+    const target = JSON.stringify(dest);
+    if (entries.get(target)?.text.trim()) return false;
+    const entry: Draft = { ...dest, text, mode: 'confirm', localOnly: state.settings.localOnly || current.localOnly || !!entries.get(target)?.localOnly, preferred: '' };
+    update(prev => new Map(prev).set(target, entry));
+    return true;
+  }
+  return { current, patch, clear, key, stageNew };
 }

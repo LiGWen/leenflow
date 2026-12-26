@@ -12,6 +12,8 @@ import {
 } from "electron";
 import { open, writeFile } from "node:fs/promises";
 import { validateArtifact } from "./artifacts";
+import { importKnowledge } from './knowledge';
+import { importCodeFiles } from './knowledge';
 import { validateClipboardText } from "./clipboard";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,10 +62,10 @@ async function initialize(): Promise<void> {
       if (mainWindow && !mainWindow.isDestroyed())
         mainWindow.webContents.send("task:updated", task);
     },
-    (provider, key, messages, signal, onChunk) =>
-      streamCompletion(provider, key, messages, signal, onChunk, fetcher),
+    (provider, key, messages, signal, onChunk, _fetcher, meter) =>
+      streamCompletion(provider, key, messages, signal, onChunk, fetcher, meter),
     plugins,
-    (provider, key, messages, tools, exchanges, signal, onChunk) =>
+    (provider, key, messages, tools, exchanges, signal, onChunk, _fetcher, meter) =>
       toolCompletion(
         provider,
         key,
@@ -72,7 +74,7 @@ async function initialize(): Promise<void> {
         exchanges,
         signal,
         onChunk,
-        fetcher,
+        fetcher, meter,
       ),
   );
 
@@ -157,6 +159,15 @@ async function initialize(): Promise<void> {
   handle("plugin:cancel-connection", (value) =>
     connectingPlugins.get(id(value))?.abort(),
   );
+  let importing = false;
+  const withPicker = async <T>(action: (win: BrowserWindow) => Promise<T>) => {
+    if (importing || !mainWindow) throw new Error('请先完成当前导入。');
+    importing = true;
+    try { return await action(mainWindow); } finally { importing = false; }
+  };
+  handle('knowledge:import', () => withPicker(importKnowledge));
+  handle('code:import', () => withPicker(importCodeFiles));
+  handle('task:compare', input => engine!.compare(input));
   let importingSkill = false;
   handle("plugin:import-skill", async () => {
     if (importingSkill) throw new Error("请先完成当前技能导入。");

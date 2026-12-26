@@ -9,6 +9,9 @@ import type {
 
 const api: LeenFlowAPI = {
   getState: () => ipcRenderer.invoke("app:state"),
+  compareModels: (input) => ipcRenderer.invoke('task:compare', input),
+  importKnowledge: () => ipcRenderer.invoke('knowledge:import'),
+  importCodeFiles: () => ipcRenderer.invoke('code:import'),
   saveMcpPlugin: (input) => ipcRenderer.invoke("plugin:save-mcp", input),
   deletePlugin: (id) => ipcRenderer.invoke("plugin:delete", id),
   setPluginEnabled: (id, enabled) =>

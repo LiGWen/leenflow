@@ -1,5 +1,5 @@
-import type { Provider } from "../shared/types";
-import { endpoint, type ChatMessage, type Fetcher } from "./providers";
+import { updateMeter } from '../shared/usage';
+import type { Provider } from "../shared/types";import { endpoint, type ChatMessage, type Fetcher } from "./providers";
 export interface ToolDefinition {
   name: string;
   description: string;
@@ -32,6 +32,7 @@ export async function toolCompletion(
   signal: AbortSignal,
   onChunk: (text: string) => void,
   fetcher: Fetcher = fetch,
+  meter?: import('../shared/usage').Meter,
 ): Promise<ToolCompletionResult> {
   signal.throwIfAborted();
   if (!provider.local && !key) throw new Error("云端模型尚未配置API Key。");
@@ -197,6 +198,7 @@ export async function toolCompletion(
     throw invalid();
   }
   if (!obj(json) || json.error) throw invalid();
+  if(meter)updateMeter(meter,provider.kind,json);
   let text = "",
     native: unknown;
   const calls: ModelToolCall[] = [];

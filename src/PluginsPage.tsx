@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, type FormEvent } from "react";
-import { Plus, Puzzle, Upload, LoaderCircle } from "lucide-react";
+import { catalogMatch } from './studio';
+import { studioText } from './studio-i18n';
+import { Plus, Puzzle, Upload, LoaderCircle, Search } from "lucide-react";
 import type { Plugin, PluginInput } from "../shared/plugins";
 import type { Locale, LeenFlowAPI } from "../shared/types";
 import { pluginText } from "./plugin-i18n";
@@ -17,6 +19,11 @@ export default function PluginsPage({
   onError: (e: unknown) => void;
 }) {
   const t = (key: Parameters<typeof pluginText>[1]) => pluginText(locale, key);
+  const s=(key: Parameters<typeof studioText>[1])=>studioText(locale,key);
+  const [query,setQuery]=useState('');
+  const [kind,setKind]=useState('');
+  const [filter,setFilter]=useState('');
+  const visible=plugins.filter(p=>catalogMatch(p,query,kind,filter));
   const [editor, setEditor] = useState<PluginInput | null>(null);
   const [busy, setBusy] = useState("");
   const operation = useRef(false);
@@ -52,7 +59,7 @@ export default function PluginsPage({
       <div className="page-title">
         <div>
           <h1>
-            <Puzzle size={24} /> {t("plugins")}
+            <Puzzle size={24} /> {s('catalog')}
           </h1>
           <p>{t("intro")}</p>
         </div>
@@ -77,8 +84,14 @@ export default function PluginsPage({
         </div>
       </div>
       <p className="plugin-warning">{t("boundary")}</p>
+      <div className="catalog-toolbar">
+        <div className="search-field"><Search size={16}/><input type="search" aria-label={s('find')} placeholder={s('find')} value={query} onChange={e=>setQuery(e.target.value)}/></div>
+        <select aria-label={t('plugins')} value={kind} onChange={e=>setKind(e.target.value)}><option value="">{s('all')}</option><option value="skill">Skill</option><option value="mcp">MCP</option></select>
+        <select aria-label={t('enabled')} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">{s('all')}</option><option value="enabled">{t('enabled')}</option><option value="disabled">{t('disabled')}</option></select>
+        <small role="status">{visible.length} / {plugins.length}</small><button onClick={()=>{setFilter('');setKind('');setQuery('');}}>{s('reset')}</button>
+      </div>
       <div className="plugin-grid">
-        {plugins.map((plugin) => (
+        {visible.map((plugin) => (
           <article className="plugin-card" key={plugin.id}>
             <header>
               <div>

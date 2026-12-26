@@ -1,3 +1,4 @@
+import { measure } from '../shared/usage';
 import { randomUUID } from "node:crypto";
 import type { AgentTask, TaskStep, Provider } from "../shared/types";
 import type { ToolAudit } from "../shared/plugins";
@@ -89,15 +90,9 @@ export class PluginTaskRunner {
             },
           ]
         : messages;
-      const reply = await this.complete(
-        provider,
-        key,
-        nextMessages,
-        definitions,
-        exchanges,
-        signal,
-        onChunk,
-      );
+      const reply = await measure(step,onChunk,(emit,meter)=>this.complete(
+        provider, key, nextMessages, definitions, exchanges, signal, emit, undefined, meter,
+      ));
       if (!reply.calls.length) return;
       if (reply.text) onChunk("\n\n");
       if (round === 7)

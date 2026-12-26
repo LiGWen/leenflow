@@ -117,13 +117,15 @@ export function parseSSEEvent(raw: string): string | null {
   return !data || data === "[DONE]" ? null : data;
 }
 
-function extractChunk(provider: Provider, payload: string): string {
+import {updateMeter, type Meter} from '../shared/usage';
+function extractChunk(provider: Provider, payload: string, meter?:Meter): string {
   let json: any;
   try {
     json = JSON.parse(payload);
   } catch {
     throw new Error("模型流式响应格式异常，请确认该服务兼容所选 API。");
   }
+  if(meter)updateMeter(meter,provider.kind,json);
   if (json.error || json.type === "error")
     throw new Error(
       "模型服务在生成过程中报告错误，请检查模型权限、余额或服务状态。",
@@ -181,6 +183,7 @@ export async function streamCompletion(
   signal: AbortSignal,
   onChunk: (text: string) => void,
   fetcher: Fetcher = fetch,
+  meter?:Meter,
 ): Promise<string> {
   let url: string;
   let body: object;
@@ -218,7 +221,8 @@ export async function streamCompletion(
     };
   } else {
     url = endpoint(provider, "chat/completions");
-    body = { model: provider.model, stream: true, messages };
+    body = { model: provider.model, stream: true, messages,
+      ...(new URL(provider.baseUrl).hostname==='api.openai.com'?{stream_options:{include_usage:true}}:{}) };
   }
   const response = await fetcher(url, {
     method: "POST",
@@ -242,7 +246,7 @@ export async function streamCompletion(
   const processEvent = (event: string) => {
     const data = parseSSEEvent(event);
     if (data === null) return;
-    const chunk = extractChunk(provider, data);
+    const chunk = extractChunk(provider, data, meter);
     if (output.length + chunk.length > 200000)
       throw new Error("本次输出达到 20 万字符限制，已停止生成。");
     output += chunk;

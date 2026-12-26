@@ -103,7 +103,7 @@ export function recommendProvider(
   };
 }
 
-export function createPlan(raw: TaskInput, providers: Provider[]): AgentTask {
+export function createPlan(raw: TaskInput, providers: Provider[], single = false): AgentTask {
   const input = validateTaskInput(raw);
   if (
     input.preferredProviderId &&
@@ -116,7 +116,8 @@ export function createPlan(raw: TaskInput, providers: Provider[]): AgentTask {
   )
     throw new Error("指定的模型不可用或不满足仅本机限制。");
   const now = new Date().toISOString();
-  const steps: TaskStep[] = planActions(input.prompt).map((action) => {
+  const actions: PlannedAction[] = single ? [{title:'独立回答', category:'general', instruction:'直接回答原始需求，明确区分事实与假设。'}] : planActions(input.prompt);
+  const steps: TaskStep[] = actions.map((action) => {
     const { provider, reason } = recommendProvider(
       providers,
       action.category,

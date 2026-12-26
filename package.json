@@ -1,6 +1,6 @@
 {
   "name": "leenflow",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "description": "灵流 · 面向每个人的多模型 AI 工作台",
@@ -20,7 +20,7 @@
     "preview:web": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
-    "test:desktop": "npm run build && node scripts/smoke.mjs && node scripts/smoke-plugins.mjs",
+    "test:desktop": "npm run build && node scripts/smoke.mjs && node scripts/smoke-plugins.mjs && node scripts/smoke-studio.mjs",
     "test:packaged": "node scripts/smoke-packaged.mjs",
     "icons": "node scripts/icon.mjs",
     "build": "npm run typecheck && electron-vite build",
@@ -31,16 +31,21 @@
     "test:packaged:mac": "node scripts/smoke-packaged-mac.mjs"
   },
   "dependencies": {
+    "diff": "10.0.1",
     "lucide-react": "^0.468.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "saxes": "6.0.0",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/yauzl": "3.4.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.0.0",

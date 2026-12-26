@@ -80,6 +80,13 @@ import TaskBoard from "./TaskBoard";
 import { workbenchText } from "./workbench-i18n";
 import "./release.css";
 import "./library.css";
+import { Columns2, Workflow, ChartColumn, Files, FolderCode } from 'lucide-react';
+import { ComparePage } from './ComparePage';
+import { WorkflowPage } from './WorkflowPage';
+import { KnowledgePage, CodeWorkspace } from './LocalFiles';
+import { UsagePage } from './UsagePage';
+import { studioText } from './studio-i18n';
+import './studio.css';
 const api = window.leenflow;
 const initial: AppState = {
   templates: [],
@@ -99,7 +106,7 @@ const initial: AppState = {
     theme: "default",
     backgroundImage: "",
   },
-  version: "0.1.4",
+  version: "0.1.5",
   platform: "win32",
   secureStorageAvailable: false,
 };
@@ -110,6 +117,7 @@ type Page =
   | "models"
   | "discovery"
   | "plugins"
+  | 'compare' | 'flow' | 'usage' | 'knowledge' | 'code'
   | "settings";
 const themeKey: Record<Theme, MessageKey> = {
   default: "default",
@@ -150,7 +158,7 @@ export default function App() {
   const {
     current,
     patch,
-    clear,
+    clear, stageNew,
     key: draftKey,
   } = useDrafts(state, workspace, project, selected);
   const { text: draft, mode, localOnly, preferred } = current;
@@ -543,6 +551,22 @@ export default function App() {
         },
       ]
     : [];
+  const label = (id:Page) => {
+    if(id==='board') return workbenchText(locale,'board');
+    if(id==='plugins') return pluginText(locale,'plugins');
+    if(id==='compare'||id==='knowledge'||id==='flow'||id==='code'||id==='usage') return studioText(locale,id);
+    return t(id);
+  };
+  const onDraft=(text:string)=>{
+    if(text.length>promptLimit){setError(l('full')); return;}
+    if(!stageNew(text)){setError(studioText(locale,'occupied'));return;}
+    setError(''); newChat();
+  };
+  const studio={locale,workspaceId:workspace,projectId:project==='*'?undefined:project||undefined,
+    tasks:scoped,providers:state.providers,plugins:state.plugins,localOnly:state.settings.localOnly,
+    onError:handleError,onOpen:openTask,onModels:()=>setPage('models'),onNotice:setNotice};
+  const scopeKey=JSON.stringify([workspace,project==='*'?'':project]);
+  const isStudio=page==='compare'||page==='flow'||page==='knowledge'||page==='code'||page==='usage';
   const background =
     state.settings.theme === "custom" && state.settings.backgroundImage
       ? {
@@ -700,6 +724,11 @@ export default function App() {
             [
               { id: "chat", icon: MessageSquare },
               { id: "board", icon: Columns3 },
+              { id: 'compare',icon:Columns2 },
+              { id: 'knowledge',icon:Files },
+              { id: 'flow',icon:Workflow },
+              { id: 'code',icon:FolderCode },
+              { id: 'usage',icon:ChartColumn },
               { id: "history", icon: History },
               { id: "models", icon: Network },
               { id: "discovery", icon: Compass },
@@ -707,19 +736,14 @@ export default function App() {
             ] as const
           ).map(({ id, icon: Icon }) => (
             <button
-              key={id}
+              key={id} title={label(id)} aria-label={label(id)} aria-current={page===id?'page':undefined} data-page={id}
               className={page === id ? "selected" : ""}
               onClick={() => {
-                setPage(id);
+                setPage(id);setError('');
                 if (id !== "chat") setSelectedPlugins([]);
               }}
             >
-              <Icon size={18} />
-              {id === "board"
-                ? workbenchText(locale, "board")
-                : id === "plugins"
-                  ? pluginText(locale, "plugins")
-                  : t(id)}
+              <Icon size={16} /><span>{label(id)}</span>
             </button>
           ))}
         </nav>
@@ -766,12 +790,7 @@ export default function App() {
             <span>{workspaceData?.name}</span>
             <ChevronRight size={14} />
             <strong>
-              {projectData?.name ??
-                (page === "board"
-                  ? workbenchText(locale, "board")
-                  : page === "plugins"
-                    ? pluginText(locale, "plugins")
-                    : t(page))}
+              {projectData?.name ?? label(page)}
             </strong>
           </div>
           <select
@@ -1250,6 +1269,13 @@ export default function App() {
                 </p>
               </div>
             )}
+            <div hidden={!isStudio} className="studio-host">
+              <div hidden={page!=='compare'}><ComparePage key={scopeKey} {...studio}/></div>
+              <div hidden={page!=='flow'}><WorkflowPage key={scopeKey} {...studio}/></div>
+              <div hidden={page!=='knowledge'}><KnowledgePage key={workspace} locale={locale} onDraft={onDraft} onError={handleError}/></div>
+              <div hidden={page!=='code'}><CodeWorkspace key={workspace} locale={locale} onDraft={onDraft} onError={handleError}/></div>
+              {page==='usage'&&<UsagePage tasks={scoped} locale={locale}/>}
+            </div>
             {page === "plugins" && (
               <PluginsPage
                 plugins={state.plugins}

@@ -1,3 +1,4 @@
+import { measure } from '../shared/usage';
 import { randomUUID } from "node:crypto";
 import type { AgentTask, TaskInput, Locale } from "../shared/types";
 import { validateTaskInput } from "./validation";
@@ -106,6 +107,31 @@ export class TaskEngine {
     });
     this.publish(task);
     return task;
+  }
+  compare(input: import('../shared/types').ComparisonInput): string[] {
+    const recipients = input?.recipients;
+    if (!Array.isArray(recipients) || recipients.length < 2 || recipients.length > 3 ||
+      new Set(recipients.map(p => p?.id)).size !== recipients.length)
+      throw new Error('请选择 2–3 个不同的连接。');
+    const active = this.store.tasks().filter(t => ['ready','running','awaiting-approval'].includes(t.status));
+    if (this.running.size + recipients.length > 3 || active.length + recipients.length > 20)
+      throw new Error('并发位置不足，请等待其他任务结束再对比。');
+    // Validate every displayed destination before starting any request. A comparison
+    // is a single, explicitly confirmed round, with no tools or prior messages.
+    const providers = this.store.providers();
+    const tasks = recipients.map(recipient => {
+      const p = providers.find(item => item.id === recipient?.id);
+      if (!p || !p.enabled || p.model !== recipient.model || p.name !== recipient.name ||
+          p.baseUrl !== recipient.baseUrl || p.kind !== recipient.kind)
+        throw new Error('模型连接已经改变，请重新选择。');
+      const clean = validateTaskInput({workspaceId:input.workspaceId, projectId:input.projectId, locale:input.locale,
+        prompt:input.prompt, preferredProviderId:p.id, mode:'confirm', localOnly:input.localOnly});
+      return Object.assign(createPlan(clean, providers, true), this.store.resolveScope(clean), {
+        turns: [], plugins: [], toolCalls: [], locale: clean.locale ?? this.store.settings().locale,
+      });
+    });
+    for (const task of tasks) this.launch(task);
+    return tasks.map(task => task.id);
   }
   continue(id: string, raw: TaskInput): AgentTask {
     this.ensureCapacity();
@@ -324,13 +350,9 @@ export class TaskEngine {
             },
           );
         } else {
-          await this.complete(
-            provider,
-            key,
-            messages,
-            controller.signal,
-            onChunk,
-          );
+          await measure(step,onChunk,(emit,meter)=>this.complete(
+            provider, key, messages, controller.signal, emit, undefined, meter,
+          ));
         }
         controller.signal.throwIfAborted();
         step.status = "completed";
