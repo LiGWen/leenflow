@@ -18,6 +18,7 @@ import type {
   PromptTemplate,
   TemplateInput,
 } from "../shared/types";
+import {charge} from '../shared/usage';
 import { retainTasks } from "../shared/retention";
 import { fields, promptLimit } from "../shared/templates";
 import {
@@ -250,6 +251,18 @@ export class AppStore {
     if (remaining.length === this.data.templates.length)
       throw new Error("此工作空间中没有该模板。");
     this.replaceTemplates(remaining);
+  }
+  setInvoice(taskId:string,stepId:string,index:number,value:unknown){
+    const task=this.task(taskId);
+    const invoice=charge(value);
+    if(!['completed','failed','cancelled'].includes(task.status)||!Number.isSafeInteger(index)||index<0||(!invoice&&value!==null))throw Error('请核对账单金额、币种和任务状态。');
+    const step=[...(task.turns??[]),task].flatMap(r=>r.steps).find(s=>s.id===stepId);
+    const meter=step?.requests?.[index];
+    if(!meter)throw Error('未找到对应请求。');
+    if(invoice)meter.invoice=invoice;else delete meter.invoice;
+    const previous=this.data.tasks;
+    this.data.tasks=previous.map(t=>t.id===taskId?task:t);
+    try{this.persist();}catch(error){this.data.tasks=previous;throw error;}
   }
   organizeTask(id: string, patch: { title?: string; pinned?: boolean }) {
     const task = this.data.tasks.find((t) => t.id === id);

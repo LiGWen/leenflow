@@ -192,6 +192,12 @@ export interface LeenFlowAPI {
   compareModels(input: ComparisonInput): Promise<string[]>;
   importKnowledge(): Promise<import('./knowledge').KnowledgeDocument | null>;
   importCodeFiles(): Promise<import('./knowledge').CodeFile[]>;
+  chooseCodeProject(): Promise<import('./knowledge').ProjectTree | null>;
+  cancelProjectScan(): Promise<void>;
+  closeCodeProject(treeId: string): Promise<void>;
+  openProjectFile(treeId:string, fileId:string): Promise<import('./knowledge').CodeFile>;
+  setInvoice(task:string, step:string, index:number, amount:import('./usage').Charge|null):Promise<void>;
+  askFile(input: TaskInput): Promise<string>;
   saveTemplate(input: TemplateInput): Promise<PromptTemplate>;
   deleteTemplate(workspaceId: string, id: string): Promise<void>;
   organizeTask(

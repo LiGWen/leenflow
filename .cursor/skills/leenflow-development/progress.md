@@ -6,9 +6,12 @@
 
 ## 0.1.5 工作台（当前轮）
 
+- 发布约定：仅主动推送匹配 `v主.次.修订` 的版本标签才运行 `.github/workflows/release.yml`。标签名必须匹配 `package.json`。复用 Windows、macOS 两套只读构建，独立发布任务核对三份安装包和校验文件后才公开，普通分支推送不发布。不把二进制、签名或密钥提交到 Git。
 - `release-0.1.5` 基于 `ab8758e`。新增模型对比、按连接汇总用量、逐节点确认工作流、插件搜索筛选、知识库和编程空间。具体权限、临时数据生命周期和验证方法见 `docs/release-0.1.5.md`。
 - `electron/knowledge.ts`、`office.ts` 处理受限文件导入，`src/pdf.ts` 在本机提取 PDF，`src/LocalFiles.tsx` 提供预览、转入草稿和差异另存；`shared/usage.ts` 仅记录选定的数值指标。
-- Windows 本机通过 `npm test`（186 项）、`npm run test:desktop`、`npm run dist:win`（含类型检查和构建）、`npm run test:packaged`、`node scripts/smoke-studio.mjs --packaged`。本地未签名 x64 安装程序 135.3 MiB，SHA-256 `DF1D2E86D0ED18F3A219797E76FBA77F65522E8D85DF5938A25CD0901572A967`，仅适用于本地该次构建。未在干净系统安装，云端产物另行核实。
+- `f546e98` 之后补齐：`electron/project-tree.ts` 在原生选择后限量列目录，支持取消及关闭授权；`src/ProjectBrowser.tsx` 按文件标识打开源文件。`src/FileAssistant.tsx` 支持预览后逐次确认、不带插件的文档问答与代码建议；匹配的单一完整代码块可审核差异后接受到编辑器。`src/UsagePage.tsx`、`electron/store.ts` 支持逐笔账单补录和重置，按币种汇总，保留原始上报值。
+- 补充版验证：`npm test` 13 个文件共 195 项，`npm run test:desktop`、`npm run dist:win`、`npm run test:packaged` 和 `node scripts/smoke-studio.mjs --packaged` 均通过。Windows x64 本地安装程序 135.3 MiB，SHA-256 `D35AED380D16CFF652B34CF10D489B2F8D74E7FB4E9CD5BAEB5BA59B16FD9E09`。桌面用例使用本地模拟模型和临时文档，不等于真实服务计费或全新系统安装验证。GitHub Windows 51932034189、macOS 51932034193 成功仅对应补充前的 `f546e98`。
+- 以下为首版 `f546e98` 的历史结果：Windows 本机通过 `npm test`（186 项）、`npm run test:desktop`、`npm run dist:win`（含类型检查和构建）、`npm run test:packaged`、`node scripts/smoke-studio.mjs --packaged`。本地未签名 x64 安装程序 135.3 MiB，SHA-256 `DF1D2E86D0ED18F3A219797E76FBA77F65522E8D85DF5938A25CD0901572A967`，仅适用于本地该次构建。未在干净系统安装，云端产物另行核实。
 
 ## 0.1.4 提示词与对话整理（历史）
 

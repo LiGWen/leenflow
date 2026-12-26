@@ -17,6 +17,10 @@ async function selectedFile(path:string,extensions:string[],limit:number){
   return {name,ext,bytes};
  }finally{await file.close();}
 }
+export async function readSource(path:string,group:string):Promise<CodeFile>{
+ const {name,bytes}=await selectedFile(path,sources,160000);
+ return {name,group,text:decode(bytes)};
+}
 export async function importCodeFiles(win:BrowserWindow):Promise<CodeFile[]>{
  const result=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:'Source · UTF-8',extensions:sources}]});
  if(result.canceled)return [];

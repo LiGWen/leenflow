@@ -1272,9 +1272,9 @@ export default function App() {
             <div hidden={!isStudio} className="studio-host">
               <div hidden={page!=='compare'}><ComparePage key={scopeKey} {...studio}/></div>
               <div hidden={page!=='flow'}><WorkflowPage key={scopeKey} {...studio}/></div>
-              <div hidden={page!=='knowledge'}><KnowledgePage key={workspace} locale={locale} onDraft={onDraft} onError={handleError}/></div>
-              <div hidden={page!=='code'}><CodeWorkspace key={workspace} locale={locale} onDraft={onDraft} onError={handleError}/></div>
-              {page==='usage'&&<UsagePage tasks={scoped} locale={locale}/>}
+              <div hidden={page!=='knowledge'}><KnowledgePage key={workspace} {...studio} onDraft={onDraft}/></div>
+              <div hidden={page!=='code'}><CodeWorkspace key={workspace} {...studio} onDraft={onDraft}/></div>
+              {page==='usage'&&<UsagePage tasks={scoped} locale={locale} onChanged={refresh} onError={handleError}/>}
             </div>
             {page === "plugins" && (
               <PluginsPage

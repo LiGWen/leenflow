@@ -12,8 +12,8 @@ import {
 } from "electron";
 import { open, writeFile } from "node:fs/promises";
 import { validateArtifact } from "./artifacts";
-import { importKnowledge } from './knowledge';
-import { importCodeFiles } from './knowledge';
+import { importKnowledge, importCodeFiles, readSource } from './knowledge';
+import { ProjectAccess } from './project-tree';
 import { validateClipboardText } from "./clipboard";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -167,6 +167,31 @@ async function initialize(): Promise<void> {
   };
   handle('knowledge:import', () => withPicker(importKnowledge));
   handle('code:import', () => withPicker(importCodeFiles));
+  const project=new ProjectAccess();
+  let scan:AbortController|undefined;
+  handle('code:folder',()=>withPicker(async win=>{
+    const controller=scan=new AbortController();
+    try {
+      const selected=await dialog.showOpenDialog(win,{properties:['openDirectory']});
+      if(selected.canceled || !selected.filePaths.length || controller.signal.aborted)return null;
+      return await project.list(selected.filePaths[0],controller.signal);
+    }catch{
+      if(controller.signal.aborted)return null;
+      throw Error('无法打开项目目录，请重新选择。');
+    }finally{scan=undefined;}
+  }));
+  handle('code:cancel-scan',()=>scan?.abort());
+  handle('code:close',tree=>project.close(id(tree)));
+  handle('code:open',async(tree,file)=>{
+    try{
+      const selection=await project.resolve(id(tree),id(file));
+      const source=await readSource(selection.path,selection.group);
+      await project.resolve(tree,file);
+      return {...source,entryId:file};
+    }catch{throw Error('文件不可用，请检查文件类型、大小或重新打开目录。');}
+  });
+  handle('usage:invoice',(task,step,index,amount)=>store.setInvoice(id(task),id(step),index,amount));
+  handle('task:file',input=>engine!.askFile(input));
   handle('task:compare', input => engine!.compare(input));
   let importingSkill = false;
   handle("plugin:import-skill", async () => {
@@ -380,7 +405,9 @@ async function initialize(): Promise<void> {
       event.preventDefault(),
     );
     mainWindow.once("ready-to-show", () => mainWindow?.show());
+    mainWindow.webContents.on('did-start-loading',()=>{scan?.abort();project.close();});
     mainWindow.on("closed", () => {
+      scan?.abort();project.close();
       mainWindow = null;
     });
     if (rendererUrl) await mainWindow.loadURL(rendererUrl);

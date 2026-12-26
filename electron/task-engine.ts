@@ -108,6 +108,16 @@ export class TaskEngine {
     this.publish(task);
     return task;
   }
+  askFile(input:TaskInput):string {
+    this.ensureCapacity();
+    const clean=validateTaskInput({...input,mode:'confirm',pluginIds:[]});
+    if(!clean.preferredProviderId)throw Error('请选择接收模型。');
+    const task=createPlan(clean,this.store.providers(),true);
+    Object.assign(task,this.store.resolveScope(clean),{locale:clean.locale??this.store.settings().locale,turns:[],plugins:[],toolCalls:[]});
+    this.publish(task);
+    this.start(task.id);
+    return task.id;
+  }
   compare(input: import('../shared/types').ComparisonInput): string[] {
     const recipients = input?.recipients;
     if (!Array.isArray(recipients) || recipients.length < 2 || recipients.length > 3 ||
