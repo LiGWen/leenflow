@@ -1,8 +1,12 @@
 # macOS 安装包
 
-版本：0.1.2 开发预览。更新：2026-12-22。
+版本：0.1.4 开发预览。更新：2026-12-26。
 
-## 已生成与验证（2026-12-22）
+本版请查看 [release-0.1.4 的 macOS 构建](https://github.com/LiGWen/leenflow/actions/workflows/macos.yml?query=branch%3Arelease-0.1.4)。确认运行成功且 DMG 文件名与版本、芯片匹配后再下载，勿混用旧版校验和。
+
+历史：0.1.3 提交 `d7bbc00` 的 [双架构构建](https://github.com/LiGWen/leenflow/actions/runs/50961045449) 已成功。仅供旧版使用：[Apple 芯片](https://github.com/LiGWen/leenflow/actions/runs/50961045449/artifacts/17506906601) · [Intel](https://github.com/LiGWen/leenflow/actions/runs/50961045449/artifacts/17507400172)。
+
+## 0.1.2 历史构建（2026-12-22）
 
 [此轮成功构建](https://github.com/LiGWen/leenflow/actions/runs/50948413983) 的 Apple 芯片和 Intel 两个任务均已通过：137项测试、DMG/ZIP构建、原生打包App启动、沙箱/IPC、归档完整性和产物上传。对应提交 `df7f5e9`，前次成功验证 `834f9ec` 的运行 `50947790505` 也保留了两版产物。最新Windows工作流 `50948414234` 同样成功。
 
@@ -14,8 +18,8 @@
 
 ## 选择版本
 
-- Apple 芯片（M系列）：`LeenFlow-0.1.2-mac-arm64.dmg`。
-- Intel 芯片：`LeenFlow-0.1.2-mac-x64.dmg`。
+- Apple 芯片（M系列）：`LeenFlow-0.1.4-mac-arm64.dmg`。
+- Intel 芯片：`LeenFlow-0.1.4-mac-x64.dmg`。
 - 同时提供同名 `.zip` 归档；解压后包含 `LeenFlow.app`，不要拆分应用包。
 - 在「关于本机」查看芯片类型。最低系统版本以 Electron 45 的官方支持范围为准；本轮构建与自动启动验证安排在 macOS 15 上，不宣称已覆盖其他系统。
 
@@ -38,7 +42,7 @@ npm run dist:mac
 npm run test:packaged:mac
 ```
 
-`dist:mac` 默认构建本机CPU架构，生成 `release/LeenFlow-0.1.2-mac-<arch>.dmg` 与 `.zip`。`pack:mac` 只生成 `.app` 目录。GitHub 工作流使用 Apple 芯片和 Intel 原生 runner 分别执行，避免复用 `electronDist` 指向的错误平台/CPU二进制。
+`dist:mac` 默认构建本机CPU架构，生成 `release/LeenFlow-0.1.4-mac-<arch>.dmg` 与 `.zip`。`pack:mac` 只生成 `.app` 目录。GitHub 工作流使用 Apple 芯片和 Intel 原生 runner 分别执行，避免复用 `electronDist` 指向的错误平台/CPU二进制。
 
 ## 验证与权限
 

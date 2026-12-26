@@ -2,11 +2,14 @@
 
 **说出想法，让 AI 协助完成。** 面向普通用户的多模型 Windows 桌面工作台。
 
-> 当前版本：0.1.3 开发预览。新增可视化 MCP 工具插件和 Skill 技能包：逐轮选择、工具确认、执行记录与取消；无插件时保留原有文本工作台。外部服务可执行真实操作，须核查权限与数据接收方。见 [0.1.3 更新记录](docs/release-0.1.3.md)。
+> 当前版本：0.1.4 开发预览。新增可填变量的提示词库、分项目与对话的临时草稿、置顶与重命名、回答检索和对话文本导出。见 [0.1.4 使用说明](docs/release-0.1.4.md)。
 
 详细更新见 [版本更新记录](CHANGELOG.md)。
 
 ## 已实现
+
+- 六个首页快捷场景、可填变量和预览的提示词模板。主动保存的模板以本机明文存储，同工作空间共用，独立于历史开关。未提交的输入草稿按对话和项目在内存中暂存，退出清空。
+- 置顶与重命名、按需检索回答正文和定位轮次、复用旧提问、通过原生保存窗口导出对话 TXT。
 
 - 插件管理：添加 HTTP MCP 服务、刷新工具清单、启停/删除、导入 UTF-8 `SKILL.md`；默认禁用，任务逐轮明确选择，不运行 Skill 脚本。详情与边界见 [插件说明](docs/plugins.md)。
 - 工具调用：三类模型原生工具协议，自动模式在所选范围内调用；确认模式在每个工具请求前展示参数并暂停。调用记录与任务关联，可取消；取消不能撤销服务端已完成的操作。
@@ -49,7 +52,7 @@ npm run test:desktop
 npm run dist:win
 ```
 
-安装程序输出到 `release/LeenFlow-0.1.3-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
+安装程序输出到 `release/LeenFlow-0.1.4-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
 
 目前未配置代码签名证书，Windows SmartScreen 可能提示未知发布者。正式发行前应使用自己的签名证书签名，禁止通过关闭系统安全保护解决。
 

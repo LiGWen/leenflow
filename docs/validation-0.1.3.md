@@ -17,6 +17,10 @@ HTTP MCP 工具服务、Skill 文本导入、系统安全存储、插件可视�
 - macOS：提交 `17cb974` 后已触发原生arm64/x64工作流 [50960828917](https://github.com/LiGWen/leenflow/actions/runs/50960828917)，记录时运行中；本地无法运行，没有借用0.1.2结果。Windows工作流 [50960828901](https://github.com/LiGWen/leenflow/actions/runs/50960828901) 同时运行中，不能将触发成功当作云端通过。
 
 
+## 后续构建结果（2026-12-26 复核）
+
+功能提交及分支最新 `d7bbc00` 的两套工作流均已成功，最新结果为 [macOS 双架构](https://github.com/LiGWen/leenflow/actions/runs/50961045449) 和 [Windows](https://github.com/LiGWen/leenflow/actions/runs/50961045428)。仅代表自动化验证，未做手动安装或签名验收。
+
 ## 验证方法
 
 - `npm run typecheck`、`npm test`、`npm run build`。

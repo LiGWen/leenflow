@@ -20,4 +20,5 @@
 - 前端设计/测试参考 `.cursor/skills/frontend-design/SKILL.md` 与 `.cursor/skills/webapp-testing/SKILL.md`，来源和许可证见 `docs/third-party-skills.md`。这是研发指引，不是运行插件。
 - Windows 安装包通过 `npm run dist:win` 生成。签名凭据和模型密钥不得提交到仓库。
 - 插件能力与安全边界见 `docs/plugins.md`：只支持 HTTP MCP 和文本 Skill，默认禁用、逐轮选择。外部 MCP 服务具备其自身权限，不受渲染沙箱约束，不能声称只生成文本或取消等于撤销。新增协议或权限须补授权、审计、取消和真实桌面回归。
+- 0.1.4 提示词库按工作空间共享，显式保存才写入本机明文配置；草稿只留内存。插入模板、复用问题不自动发送或恢复插件选择。对话整理只允许重命名和置顶已结束任务；正文搜索需主动开启，只搜当前范围，不单独索引或导出工具审计。详见 `docs/release-0.1.4.md`。
 - 第一版不兼容任意 VS Code 插件，不承诺“所有 AI 自动接入”或“绝对最优模型”。
