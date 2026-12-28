@@ -20,6 +20,7 @@ description: >-
 
 - 中文名「灵流」，英文名 `LeenFlow`，面向普通用户和程序员的多模型 AI 桌面工作台。
 - 目标包括可视化任务、可视化编程、模型与工具发现、任务拆解、模型推荐、自动/逐步确认模式和扩展接入。
+- `0.2.1` 起，`src/agents/ExecutionGraph.tsx` 与 `electron/team.ts` 提供依赖图和人工发起的恢复。恢复仅使用本项目原始任务，重新校验计划、限制和接收方，强制确认，不继承账单或工具授权。
 - `0.2.0` 起，`shared/graph.ts`、`electron/team.ts` 只接收受限成员与依赖协议，自动最多双并行，跟进普通对话不得自动带上工具。`tests/graph.test.ts` 和 `scripts/smoke-agents.mjs` 覆盖。
 - `0.1.9` 起，路由与验证见 `shared/routing.ts`、`src/RoutingPanel.tsx`、`tests/routing.test.ts`。按项目和连接指纹取历史；费用软预算与模型请求硬上限按轮生效。`scripts/verify-release.ps1 0.1.9` 核对公开资产。
 - 从 `0.1.8` 起，智能体与记忆见 `src/agents`、`docs/agents.md`，使用 `scripts/smoke-agents.mjs`（可加 `--packaged`）测试。配置必须按项目隔离，记忆不可默认发送，导入角色不得授权插件或恢复接收模型。

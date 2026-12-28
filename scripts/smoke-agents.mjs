@@ -165,6 +165,48 @@ try {
     JSON.parse(requests[6].messages.at(-1).content).references.length,
     3,
   );
+  await page.locator('[data-node="1"]').click();
+  assert.equal(await page.locator(".team-graph path").count(), 7);
+  await page.locator("[data-replay]").click();
+  await page.waitForFunction(
+    async () =>
+      (await window.leenflow.getState()).tasks[0]?.steps[1]?.status ===
+      "awaiting-approval",
+  );
+  assert.equal(requests.length, 7);
+  const rerun = await page.evaluate(
+    async () => (await window.leenflow.getState()).tasks[0],
+  );
+  assert.equal(rerun.steps[2].reused, true);
+  assert.equal(rerun.steps[2].requests, undefined);
+  for (let i = 0; i < 3; i++) await approve();
+  await page.waitForFunction(
+    async () =>
+      (await window.leenflow.getState()).tasks[0]?.status === "completed",
+  );
+  assert.equal(requests.length, 10);
+  await page.locator(".node-info input").fill("Use a new structure");
+  await page.locator("[data-replan]").click();
+  await page.waitForFunction(
+    async () =>
+      (await window.leenflow.getState()).tasks[0]?.steps[0]?.status ===
+      "awaiting-approval",
+  );
+  assert.equal(requests.length, 10);
+  await approve();
+  await page.waitForFunction(
+    async () =>
+      (await window.leenflow.getState()).tasks[0]?.steps[1]?.status ===
+      "awaiting-approval",
+  );
+  assert.match(JSON.stringify(requests[10]), /Use a new structure/);
+  await page.evaluate(async () => {
+    const api = window.leenflow;
+    await api.cancelTask((await api.getState()).tasks[0].id);
+  });
+  console.log(
+    "PASS: execution graph, branch replay, approved replan and cancel",
+  );
   console.log(
     "PASS: approved dynamic team plan, dependency-only handoff and synthesis",
   );

@@ -1,5 +1,15 @@
 import { LOCALES, type Locale } from "../../shared/types";
 const words = {
+  graph:
+    "执行图|執行圖|Execution graph|実行グラフ|실행 그래프|Grafo de ejecución|Graphe d’exécution|Ablaufgraph",
+  replan:
+    "重新规划|重新規劃|Replan|再計画|다시 계획|Replanificar|Replanifier|Neu planen",
+  replay:
+    "从此节点重跑|從此節點重跑|Rerun from here|ここから再実行|여기부터 재실행|Repetir desde aquí|Relancer ici|Ab hier wiederholen",
+  reused:
+    "复用结果|重用結果|Reused|再利用|재사용|Reutilizado|Réutilisé|Wiederverwendet",
+  branch:
+    "创建新任务，逐步确认，可能产生新费用。|建立新任務，逐步確認，可能收費。|New task with step approval. Charges may apply.|新規タスク・逐次確認。料金発生の場合あり。|새 작업, 단계별 확인. 요금 발생 가능.|Nueva tarea con confirmación, posible coste.|Nouvelle tâche avec confirmation, frais possibles.|Neue Aufgabe mit Bestätigung. Kosten möglich.",
   collaborate:
     "规划并协作|規劃並協作|Plan and collaborate|計画と協働|계획 및 협업|Planificar y colaborar|Planifier et collaborer|Planen und zusammenarbeiten",
   teamHint:

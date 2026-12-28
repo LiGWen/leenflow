@@ -1,0 +1,89 @@
+.team-graph {
+  min-width: 0;
+  max-width: 100%;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.team-graph header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.team-graph progress {
+  accent-color: var(--accent);
+  flex: 1;
+  min-width: 70px;
+}
+.team-scroll {
+  overflow: auto;
+  max-height: 360px;
+  margin-block: 12px;
+  background: radial-gradient(var(--border) 0.8px, transparent 1px) 0 0 / 14px
+    14px;
+  outline-offset: 2px;
+}
+.team-scroll button {
+  position: absolute;
+  width: 180px;
+  height: 92px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  text-align: left;
+  justify-content: stretch;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  box-shadow: 0 3px 8px #0001;
+}
+.team-scroll button > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.team-scroll [aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.team-scroll button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.team-scroll [data-state="completed"] {
+  border-left-color: #299d76;
+}
+.team-scroll [data-state="failed"] {
+  border-left-color: #dc5656;
+}
+.team-scroll [data-state="running"],
+.team-scroll [data-state="awaiting-approval"] {
+  border-left-color: var(--accent);
+}
+.node-info p {
+  margin: 6px 0;
+}
+.node-info details {
+  margin: 8px 0;
+}
+.node-info summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.node-info pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 220px;
+  background: var(--bg);
+  padding: 12px;
+}
+.node-info input {
+  min-width: 0;
+  max-width: 100%;
+}

@@ -96,6 +96,7 @@ import { useRelease } from './useRelease';
 import { removeLibrary } from './local-library';
 import { txt } from './agents/text';
 import { forgetScope } from './agents/data';
+import { ExecutionGraph } from './agents/ExecutionGraph';
 import { AgentCenter } from './agents/AgentCenter';
 import './desktop.css';
 const Arcade = lazy(() => import('./games/Arcade'));
@@ -1003,7 +1004,7 @@ export default function App() {
                                 <small>{date(round.createdAt)}</small>
                               </div>
                               {round.steps
-                                .filter((s) => s.output)
+                                .filter((s) => s.output && (!task.team || index!==rounds.length-1 || s.kind==='summary'))
                                 .map((step) => (
                                   <div key={step.id} className="step-response">
                                     <div className="response-meta">
@@ -1069,7 +1070,8 @@ export default function App() {
                           </div>
                         </section>
                       ))}
-                      {task.steps.length > 0 && (
+                      {task.team && <ExecutionGraph key={task.id} task={task} locale={locale} status={status} onOpen={openTask} onError={handleError}/>}
+                      {!task.team && task.steps.length > 0 && (
                         <details className="execution-details">
                           <summary>
                             {t("steps")}

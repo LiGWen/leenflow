@@ -101,6 +101,35 @@ it("stops at invalid output or budget and never grants tools", async () => {
   await vi.waitFor(() => expect(store.task(next.id).error).toMatch(/次数/));
   expect(calls).toBe(2);
 });
+it("branches from a failed node with no inherited charges or automatic calls", async () => {
+  let calls = 0;
+  const { engine, store } = setup(async (_p, _k, _msg, _signal, emit) => {
+    if (++calls === 3) throw Error("offline");
+    const result = calls === 1 ? graph : "private-output";
+    emit(result);
+    return result;
+  });
+  store.updateSettings({ policy: { ...defaultPolicy, calls: 10 } });
+  const t = engine.createTeam(input);
+  engine.start(t.id);
+  await vi.waitFor(() => expect(store.task(t.id).status).toBe("failed"));
+  const original = store.task(t.id);
+  expect(() => engine.recover(t.id, "invalid", "")).toThrow();
+  const next = engine.recover(t.id, original.steps[2].id, "");
+  expect(next.steps[1].reused).toBe(true);
+  expect(next.steps[1].requests).toBeUndefined();
+  expect(next.steps[3].status).toBe("pending");
+  engine.start(next.id);
+  expect(store.task(next.id).steps[2].status).toBe("awaiting-approval");
+  expect(store.task(t.id)).toEqual(original);
+  expect(calls).toBe(3);
+  expect(() => engine.recover(next.id, "", "again")).toThrow();
+  const replan = engine.recover(t.id, "", "shorter");
+  expect(replan.prompt).toContain("shorter");
+  expect(replan.steps).toHaveLength(1);
+  expect(replan.mode).toBe("confirm");
+  expect(replan.steps[0].instruction).not.toContain("private-output");
+});
 it("cancels all pending nodes while awaiting approval", () => {
   const { engine, store } = setup(async () => "");
   const t = engine.createTeam({ ...input, mode: "confirm" });

@@ -1,4 +1,4 @@
-import { teamPlan, runTeam } from './team';
+import { teamPlan, runTeam, recoverTeam } from './team';
 import {checkBudget, samples} from '../shared/routing';
 import { measure } from '../shared/usage';
 import { randomUUID } from "node:crypto";
@@ -105,6 +105,12 @@ export class TaskEngine {
   }
   private guard(task:AgentTask,provider:import('../shared/types').Provider){
     if(task.policy) checkBudget(task,provider,task.policy.limit?samples(this.store.tasks(),task):[]);
+  }
+  recover(source:string,from:string,feedback:string){
+    this.ensureCapacity();
+    if(this.running.has(source))throw Error('请先等待当前任务结束。');
+    const task=recoverTeam(this.store.task(source),this.store,from,feedback);
+    this.publish(task);return task;
   }
   createTeam(input:import('../shared/graph').TeamInput){
     this.ensureCapacity();
@@ -231,7 +237,9 @@ export class TaskEngine {
     if (task.status !== "ready") throw new Error("该任务已经开始或已结束。");
     if (task.mode === "confirm") {
       task.status = "awaiting-approval";
-      task.steps[0].status = "awaiting-approval";
+      const first=task.steps.find(s=>s.status==='pending');
+      if(!first)throw Error('任务没有待执行步骤。');
+      first.status = "awaiting-approval";
       this.publish(task);
     } else this.launch(task);
   }

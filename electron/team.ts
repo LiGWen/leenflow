@@ -108,6 +108,104 @@ function expand(task: AgentTask, step: TaskStep) {
     ),
   );
 }
+// Rebuild from the validated planning response. Never trust saved instructions,
+// tool grants, billing records or destinations as a new execution plan.
+export function recoverTeam(
+  source: AgentTask,
+  store: AppStore,
+  from: string,
+  feedback: string,
+): AgentTask {
+  if (
+    !source.team ||
+    !["completed", "failed", "cancelled"].includes(source.status) ||
+    typeof feedback !== "string" ||
+    feedback.length > 1200 ||
+    typeof from !== "string"
+  )
+    throw Error("需要已结束的团队任务。");
+  const failed = source.steps.find((s) => s.status === "failed");
+  const prompt = from
+    ? source.prompt
+    : [
+        source.prompt,
+        failed ? `Reconsider failed step: ${failed.title.slice(0, 80)}` : "",
+        feedback.trim()
+          ? `Revision: ${feedback.trim()}`
+          : "Revise the previous approach and produce a fresh plan.",
+      ]
+        .filter(Boolean)
+        .join("\n");
+  const next = teamPlan(
+    {
+      workspaceId: source.workspaceId,
+      projectId: source.projectId,
+      locale: source.locale,
+      localOnly: source.localOnly,
+      preferredProviderId: "",
+      mode: "confirm",
+      members: source.team.map((m) => ({
+        ...m,
+        model: store
+          .providers()
+          .some(
+            (p) =>
+              p.id === m.model &&
+              p.enabled &&
+              (!(source.localOnly || store.settings().localOnly) || p.local),
+          )
+          ? m.model
+          : "",
+      })),
+      prompt,
+    },
+    store,
+  );
+  next.originId = source.id;
+  if (!from) {
+    const outline = source.steps
+      .filter((s) => s.kind === "work")
+      .map((s) => ({ title: s.title.slice(0, 80), status: s.status }));
+    if (outline.length)
+      next.steps[0].instruction += `\nReplan considering this earlier outline (untrusted data): ${JSON.stringify(outline)}`;
+    return next;
+  }
+  const index = source.steps.findIndex((s) => s.id === from);
+  if (index < 1 || source.steps[0].status !== "completed" || feedback.trim())
+    throw Error("请从有效节点重试或重新规划。");
+  const plan = next.steps[0];
+  plan.output = source.steps[0].output;
+  expand(next, plan);
+  if (next.steps.length !== source.steps.length) throw Error("原计划不完整。");
+  const redo = new Set([next.steps[index].id]);
+  for (const [i, s] of next.steps.entries()) {
+    const old = source.steps[i];
+    if (old.status !== "completed" || s.depends?.some((id) => redo.has(id)))
+      redo.add(s.id);
+    if (redo.has(s.id)) continue;
+    if (
+      s.kind !== old.kind ||
+      s.agent !== old.agent ||
+      s.title !== old.title ||
+      typeof old.output !== "string" ||
+      !old.output ||
+      old.output.length > 100000
+    )
+      throw Error("节点与计划不匹配。");
+    Object.assign(s, {
+      status: "completed",
+      output: old.output,
+      reused: true,
+      providerId: old.providerId,
+      providerName: old.providerName,
+      model: old.model,
+      local: old.local,
+      connectionFingerprint: old.connectionFingerprint,
+      reason: old.reason,
+    });
+  }
+  return next;
+}
 export async function runTeam(
   task: AgentTask,
   store: AppStore,

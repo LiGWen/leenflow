@@ -361,6 +361,7 @@ async function initialize(): Promise<void> {
     });
     return discovering;
   });
+  handle('task:recover',(source,from,feedback)=>engine!.recover(id(source),from===''?'':id(from),feedback));
   handle('task:team',input=>engine!.createTeam(input));
   handle("task:create", (input) => engine!.create(input));
   handle("task:continue", (value, input) => engine!.continue(id(value), input));

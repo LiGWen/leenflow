@@ -95,6 +95,7 @@ export interface Settings {
 }
 
 export interface TaskStep {
+  reused?:boolean;
   agent?:string;
   kind?:'plan'|'work'|'summary';
   depends?:string[];
@@ -116,6 +117,7 @@ export interface TaskStep {
 }
 
 export interface AgentTask {
+  originId?:string;
   team?:import('./graph').Assignment[];
   policy?: import('./routing').Policy;
   pinned?: boolean;
@@ -238,6 +240,7 @@ export interface LeenFlowAPI {
   testProvider(id: string): Promise<ConnectionResult>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   discover(): Promise<DiscoveryItem[]>;
+  recoverTeam(source:string,from:string,feedback:string):Promise<AgentTask>;
   createTeam(input:import('./graph').TeamInput):Promise<AgentTask>;
   createTask(input: TaskInput): Promise<AgentTask>;
   startTask(id: string): Promise<void>;
