@@ -1,3 +1,4 @@
+import { teamPlan, runTeam } from './team';
 import {checkBudget, samples} from '../shared/routing';
 import { measure } from '../shared/usage';
 import { randomUUID } from "node:crypto";
@@ -104,6 +105,12 @@ export class TaskEngine {
   }
   private guard(task:AgentTask,provider:import('../shared/types').Provider){
     if(task.policy) checkBudget(task,provider,task.policy.limit?samples(this.store.tasks(),task):[]);
+  }
+  createTeam(input:import('../shared/graph').TeamInput){
+    this.ensureCapacity();
+    const task=teamPlan(input,this.store);
+    this.publish(task);
+    return task;
   }
   create(input: TaskInput): AgentTask {
     this.ensureCapacity();
@@ -276,6 +283,13 @@ export class TaskEngine {
   ): Promise<void> {
     this.buffers.set(task.id, task);
     try {
+      if(task.team){
+        await runTeam(task,this.store,this.complete,controller,()=>this.publish(task),()=>{
+          const now=Date.now();if(now-(this.checkpoint.get(task.id)??0)<120)return;
+          this.broadcast(structuredClone(task));this.checkpoint.set(task.id,now);
+        });
+        this.release(task.id,controller);this.publish(task);return;
+      }
       for (let index = 0; index < task.steps.length; index++) {
         const step = task.steps[index];
         if (step.status === "completed") continue;

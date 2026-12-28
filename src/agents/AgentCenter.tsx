@@ -51,6 +51,8 @@ export function AgentCenter(props: StudioProps) {
   const [filter, search] = useState("");
   const [goal, ask] = useState("");
   const [checked, check] = useState<string[]>([]);
+  const [teamGoal, setTeamGoal] = useState("");
+  const [teamAuto, setTeamAuto] = useState(false);
   const [busy, lock] = useState(false);
   const [auto, runAuto] = useState(false);
   const [library] = useState(
@@ -600,10 +602,72 @@ export function AgentCenter(props: StudioProps) {
           >
             {t("save")}
           </button>
+          {!!d.teams.length && (
+            <>
+              <p>{a("teamHint")}</p>
+              <textarea
+                data-team-goal
+                rows={3}
+                maxLength={16000}
+                placeholder={t("placeholder")}
+                value={teamGoal}
+                onChange={(e) => setTeamGoal(e.target.value)}
+              />
+              <select
+                data-team-mode
+                aria-label={a("collaborate")}
+                value={teamAuto ? "auto" : "confirm"}
+                onChange={(e) => setTeamAuto(e.target.value === "auto")}
+              >
+                <option value="confirm">{t("confirm")}</option>
+                <option value="auto">{t("auto")}</option>
+              </select>
+            </>
+          )}
           {d.teams.map((g) => (
             <article key={g.id}>
               <strong>{g.name}</strong>
-              <p>{g.members.map((id) => item(id)?.name).join(" · ")}</p>
+              <p>
+                {g.members
+                  .map((id) => {
+                    const person = item(id)!;
+                    const p = providers.find((p) => p.id === person.model);
+                    return `${person.name} · ${p ? `${p.model} (${p.baseUrl})` : person.model ? t("noModels") : t("auto")}`;
+                  })
+                  .join(" → ")}
+              </p>
+              <button
+                className="primary"
+                data-collaborate
+                disabled={busy || !window.leenflow || !teamGoal.trim()}
+                onClick={async () => {
+                  lock(true);
+                  try {
+                    const api = window.leenflow!;
+                    const task = await api.createTeam({
+                      workspaceId,
+                      projectId,
+                      locale,
+                      prompt: teamGoal,
+                      mode: teamAuto ? "auto" : "confirm",
+                      preferredProviderId: "",
+                      localOnly: props.localOnly,
+                      members: g.members.map((id) => {
+                        const { name, role, model, local } = item(id)!;
+                        return { id, name, role, model, local };
+                      }),
+                    });
+                    await api.startTask(task.id);
+                    props.onOpen(task);
+                  } catch (e) {
+                    onError(e);
+                  } finally {
+                    lock(false);
+                  }
+                }}
+              >
+                {a("collaborate")}
+              </button>
               <button onClick={() => build(g)}>{t("edit")}</button>
               <button
                 onClick={() => {

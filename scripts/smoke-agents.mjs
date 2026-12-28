@@ -12,9 +12,20 @@ const service = createServer((req, res) => {
   req.on("data", (chunk) => (body += chunk));
   req.on("end", () => {
     requests.push(JSON.parse(body));
-    const content = body.includes("LeenFlow benchmark 1")
-      ? "43"
-      : "agent-result";
+    const content = body.includes("LeenFlow plan v1")
+      ? JSON.stringify([
+          { member: 2, title: "Draft", instruction: "write", after: [] },
+          {
+            member: 3,
+            title: "Analyze",
+            instruction: "independent",
+            after: [],
+          },
+          { member: 1, title: "Review", instruction: "check", after: [1, 2] },
+        ])
+      : body.includes("LeenFlow benchmark 1")
+        ? "43"
+        : "agent-result";
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     res.end(
       `data: ${JSON.stringify({ choices: [{ delta: { content } }], usage: { prompt_tokens: 30, completion_tokens: 6, total_tokens: 36, cost_usd: 0.01 } })}\n\ndata: [DONE]\n\n`,
@@ -125,6 +136,38 @@ try {
   await page.locator(".routing-panel").getByText(/1\/1/).waitFor();
   assert.equal(requests.length, 2);
   assert.doesNotMatch(JSON.stringify(requests[1]), /我喜欢短文/);
+  await open();
+  await tab("teams");
+  await center.locator("[data-team-goal]").fill("Write a brief");
+  await center.locator("[data-collaborate]").click();
+  const approve = async () => {
+    await page.waitForFunction(
+      async () =>
+        (await window.leenflow.getState()).tasks[0]?.status ===
+        "awaiting-approval",
+    );
+    await page.locator(".approval-card button.primary").click();
+  };
+  await approve();
+  await page.waitForFunction(
+    async () => (await window.leenflow.getState()).tasks[0]?.steps.length === 5,
+  );
+  assert.equal(requests.length, 3);
+  for (let i = 0; i < 4; i++) await approve();
+  await page.waitForFunction(
+    async () =>
+      (await window.leenflow.getState()).tasks[0]?.status === "completed",
+  );
+  assert.equal(requests.length, 7);
+  assert.doesNotMatch(JSON.stringify(requests[4]), /agent-result/);
+  assert.match(JSON.stringify(requests[5]), /agent-result/);
+  assert.equal(
+    JSON.parse(requests[6].messages.at(-1).content).references.length,
+    3,
+  );
+  console.log(
+    "PASS: approved dynamic team plan, dependency-only handoff and synthesis",
+  );
   console.log(
     "PASS: routing policy and approved benchmark without private context",
   );

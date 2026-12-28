@@ -1007,7 +1007,7 @@ export default function App() {
                                 .map((step) => (
                                   <div key={step.id} className="step-response">
                                     <div className="response-meta">
-                                      {step.providerName} · {step.model}
+                                      {step.agent && `${step.agent} · `}{step.providerName} · {step.model}
                                       <button
                                         type="button"
                                         className="icon-button"
@@ -1097,6 +1097,7 @@ export default function App() {
                           <ShieldCheck size={21} />
                           <div>
                             <h3>{t("awaiting")}</h3>
+                            {task.team && <><strong>{currentStep.agent} · {currentStep.title}</strong><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{currentStep.instruction}</pre></>}
                             <p>{t("approvalHint")}</p>
                             <label>
                               {t("recipient")}

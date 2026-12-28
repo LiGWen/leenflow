@@ -1,5 +1,9 @@
 import { LOCALES, type Locale } from "../../shared/types";
 const words = {
+  collaborate:
+    "规划并协作|規劃並協作|Plan and collaborate|計画と協働|계획 및 협업|Planificar y colaborar|Planifier et collaborer|Planen und zusammenarbeiten",
+  teamHint:
+    "首位成员规划并汇总，成员间分享目标和依赖结果。每轮 4–10 次请求，可能收费。无插件或记忆。|首位成員規劃並彙整，分享目標和相依結果。4–10 次請求，可能收費。無外掛或記憶。|First member plans and merges. Goal and dependency results shared. 4–10 calls, charges possible. No tools or memory.|先頭が計画・統合。目標と依存結果を共有。4–10 回、有料の場合あり。ツール・記憶なし。|첫 구성원이 계획 및 종합. 목표와 의존 결과 공유. 4–10회, 과금 가능. 도구와 기억 없음.|Primero planifica y resume. Se comparten meta y dependencias. 4–10 llamadas, posible coste. Sin herramientas ni memoria.|Le premier planifie et synthétise. Objectif et dépendances partagés. 4–10 appels potentiellement payants. Sans outils ni mémoire.|Erstes Mitglied plant und bündelt. Ziel und Abhängigkeiten werden geteilt. 4–10 evtl. kostenpflichtige Aufrufe. Keine Tools oder Erinnerungen.",
   agents:
     "智能体中心|智能體中心|Agents|エージェント|에이전트|Agentes|Agents|Agenten",
   memory:

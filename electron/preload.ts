@@ -50,6 +50,7 @@ const api: LeenFlowAPI = {
   updateSettings: (patch: Partial<Settings>) =>
     ipcRenderer.invoke("settings:update", patch),
   discover: () => ipcRenderer.invoke("discovery:scan"),
+  createTeam: input=>ipcRenderer.invoke('task:team',input),
   createTask: (input: TaskInput) => ipcRenderer.invoke("task:create", input),
   startTask: (id: string) => ipcRenderer.invoke("task:start", id),
   approveStep: (taskId: string, providerId?: string) =>
