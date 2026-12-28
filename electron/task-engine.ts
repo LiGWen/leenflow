@@ -1,3 +1,4 @@
+import {checkBudget, samples} from '../shared/routing';
 import { measure } from '../shared/usage';
 import { randomUUID } from "node:crypto";
 import type { AgentTask, TaskInput, Locale } from "../shared/types";
@@ -96,9 +97,17 @@ export class TaskEngine {
     )
       throw new Error("待处理任务较多，请先完成或取消部分任务。");
   }
+  private plan(input:TaskInput,single=false){
+    const clean=validateTaskInput(input);
+    const scope=this.store.resolveScope(clean);
+    return createPlan(clean,this.store.providers(),single,this.store.settings().policy,samples(this.store.tasks(),scope));
+  }
+  private guard(task:AgentTask,provider:import('../shared/types').Provider){
+    if(task.policy) checkBudget(task,provider,task.policy.limit?samples(this.store.tasks(),task):[]);
+  }
   create(input: TaskInput): AgentTask {
     this.ensureCapacity();
-    const task = createPlan(input, this.store.providers());
+    const task = this.plan(input);
     Object.assign(task, this.store.resolveScope(input), {
       locale: input.locale ?? this.store.settings().locale,
       turns: [],
@@ -112,7 +121,7 @@ export class TaskEngine {
     this.ensureCapacity();
     const clean=validateTaskInput({...input,mode:'confirm',pluginIds:[]});
     if(!clean.preferredProviderId)throw Error('请选择接收模型。');
-    const task=createPlan(clean,this.store.providers(),true);
+    const task=this.plan(clean,true);
     Object.assign(task,this.store.resolveScope(clean),{locale:clean.locale??this.store.settings().locale,turns:[],plugins:[],toolCalls:[]});
     this.publish(task);
     this.start(task.id);
@@ -136,7 +145,7 @@ export class TaskEngine {
         throw new Error('模型连接已经改变，请重新选择。');
       const clean = validateTaskInput({workspaceId:input.workspaceId, projectId:input.projectId, locale:input.locale,
         prompt:input.prompt, preferredProviderId:p.id, mode:'confirm', localOnly:input.localOnly});
-      return Object.assign(createPlan(clean, providers, true), this.store.resolveScope(clean), {
+      return Object.assign(this.plan(clean,true), this.store.resolveScope(clean), {
         turns: [], plugins: [], toolCalls: [], locale: clean.locale ?? this.store.settings().locale,
       });
     });
@@ -178,10 +187,7 @@ export class TaskEngine {
       workspaceId: previous.workspaceId,
       projectId: previous.projectId,
     });
-    const next = createPlan(
-      { ...input, localOnly: previous.localOnly || input.localOnly },
-      this.store.providers(),
-    );
+    const next = this.plan({ ...input, ...scope, localOnly: previous.localOnly || input.localOnly });
     Object.assign(next, scope, {
       id: previous.id,
       title: previous.title,
@@ -346,6 +352,7 @@ export class TaskEngine {
             () => this.publish(task),
             () => {
               const current = this.store.provider(provider.id);
+              this.guard(task,current);
               if (
                 !current.enabled ||
                 current.model !== provider.model ||
@@ -360,6 +367,7 @@ export class TaskEngine {
             },
           );
         } else {
+          this.guard(task,provider);
           await measure(step,onChunk,(emit,meter)=>this.complete(
             provider, key, messages, controller.signal, emit, undefined, meter,
           ));

@@ -1,3 +1,4 @@
+import { validatePolicy } from '../shared/routing';
 import { isIP } from "node:net";
 import { promptLimit } from "../shared/templates";
 import {
@@ -77,6 +78,7 @@ export function validateSettings(value: Partial<Settings>): Partial<Settings> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("设置无效。");
   const result: Partial<Settings> = {};
+  if(value.policy!==undefined) result.policy=validatePolicy(value.policy);
   if (value.executionMode !== undefined) {
     if (value.executionMode !== "auto" && value.executionMode !== "confirm")
       throw new Error("执行模式无效。");

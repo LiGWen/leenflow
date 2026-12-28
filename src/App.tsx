@@ -84,6 +84,7 @@ import { Columns2, Workflow, ChartColumn, Files, FolderCode } from 'lucide-react
 import { ComparePage } from './ComparePage';
 import { WorkflowPage } from './WorkflowPage';
 import { KnowledgePage, CodeWorkspace } from './LocalFiles';
+import { RoutingPanel } from './RoutingPanel';
 import { UsagePage } from './UsagePage';
 import { studioText } from './studio-i18n';
 import './studio.css';
@@ -1343,7 +1344,7 @@ export default function App() {
               <div hidden={page!=='flow'}><WorkflowPage key={scopeKey} {...studio} onDirtyChange={setFlowDirty}/></div>
               <div hidden={page!=='knowledge'}><KnowledgePage key={scopeKey} {...studio} onDirtyChange={setDocsDirty} onDraft={onDraft}/></div>
               <div hidden={page!=='code'}><CodeWorkspace key={workspace} {...studio} onDirtyChange={setCodeDirty} onDraft={onDraft}/></div>
-              {page==='usage'&&<UsagePage tasks={scoped} locale={locale} onChanged={refresh} onError={handleError}/>}
+              {page==='usage'&&<UsagePage routing={<RoutingPanel key={scopeKey} studio={studio} policy={state.settings.policy} save={policy=>settings({policy})}/>} tasks={scoped} locale={locale} onChanged={refresh} onError={handleError}/>}
             </div>
             {page === "plugins" && (
               <PluginsPage

@@ -1,6 +1,11 @@
 # 灵流研发进度
 
-> 当前版本：0.1.8 开发预览。记录日期：2026-12-28。
+> 当前版本：0.1.9 开发预览。记录日期：2026-12-28。
+
+## 0.1.9 主动测试与路由
+
+- `release-0.1.9` 基于 `28cf20e`。`shared/routing.ts` 同项目同连接样本、保守处理缺失指标，`src/RoutingPanel.tsx` 单独审批基准测试。`electron/task-engine.ts` 在普通调用与工具轮次复核上限。软预算不是账单上限。详见 `docs/agents.md`。
+- 18 文件 261 项单测及 `npm run test:desktop`（含构建和类型检查）通过。模拟连接验证切换策略、批准后才发送、不泄露前轮记忆。`dist:win`、`test:packaged` 及智能体 `--packaged` 通过，未签名 Windows 包 136.5 MiB。
 
 ## 0.1.8 智能体中心与长期记忆
 

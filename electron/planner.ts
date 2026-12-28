@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AgentTask, Provider, TaskInput, TaskStep } from "../shared/types";
+import { rank, defaultPolicy, type Sample } from "../shared/routing";
 import { validateTaskInput } from "./validation";
 
 export type TaskCategory = "writing" | "coding" | "analysis" | "general";
@@ -68,6 +69,8 @@ export function recommendProvider(
   category: TaskCategory,
   preferredId: string,
   localOnly: boolean,
+  policy = defaultPolicy,
+  history: Sample[] = [],
 ): { provider: Provider; reason: string } {
   const candidates = providers.filter(
     (p) => p.enabled && (!localOnly || p.local),
@@ -84,26 +87,16 @@ export function recommendProvider(
       provider: preferred,
       reason: "使用你指定的模型；本次优先尊重手动选择。",
     };
-  const patterns: Record<TaskCategory, RegExp> = {
-    coding: /coder|code|codestral|devstral/i,
-    analysis: /reason|deepseek-r1|qwq|\bo[134](?:-|$)|thinking/i,
-    writing: /claude|gpt|qwen|gemini|llama|deepseek/i,
-    general: /instruct|chat|gpt|claude|gemini|qwen/i,
-  };
-  const ranked = candidates.map((provider, index) => ({
-    provider,
-    index,
-    match: patterns[category].test(`${provider.name} ${provider.model}`),
-  }));
-  ranked.sort((a, b) => Number(b.match) - Number(a.match) || a.index - b.index);
-  const choice = ranked[0];
-  return {
-    provider: choice.provider,
-    reason: `${localOnly ? "已限制为本机连接。" : ""}${choice.match ? "模型名称与此类任务的预设规则匹配。" : "使用首个符合条件的已启用连接。"}当前为规则推荐，尚未进行能力实测、价格或速度评估。`,
-  };
+  return rank(candidates, category, policy, history)[0];
 }
 
-export function createPlan(raw: TaskInput, providers: Provider[], single = false): AgentTask {
+export function createPlan(
+  raw: TaskInput,
+  providers: Provider[],
+  single = false,
+  policy = defaultPolicy,
+  history: Sample[] = [],
+): AgentTask {
   const input = validateTaskInput(raw);
   if (
     input.preferredProviderId &&
@@ -116,13 +109,23 @@ export function createPlan(raw: TaskInput, providers: Provider[], single = false
   )
     throw new Error("指定的模型不可用或不满足仅本机限制。");
   const now = new Date().toISOString();
-  const actions: PlannedAction[] = single ? [{title:'独立回答', category:'general', instruction:'直接回答原始需求，明确区分事实与假设。'}] : planActions(input.prompt);
+  const actions: PlannedAction[] = single
+    ? [
+        {
+          title: "独立回答",
+          category: "general",
+          instruction: "直接回答原始需求，明确区分事实与假设。",
+        },
+      ]
+    : planActions(input.prompt);
   const steps: TaskStep[] = actions.map((action) => {
     const { provider, reason } = recommendProvider(
       providers,
       action.category,
       input.preferredProviderId,
       input.localOnly,
+      policy,
+      history,
     );
     return {
       id: randomUUID(),
@@ -140,6 +143,7 @@ export function createPlan(raw: TaskInput, providers: Provider[], single = false
   });
   return {
     id: randomUUID(),
+    policy: { ...policy },
     title: input.prompt.slice(0, 36),
     prompt: input.prompt,
     mode: input.mode,

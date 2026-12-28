@@ -84,6 +84,7 @@ export interface ConversationTurn {
 }
 
 export interface Settings {
+  policy?: import('./routing').Policy;
   executionMode: ExecutionMode;
   localOnly: boolean;
   preferredProviderId: string;
@@ -112,6 +113,7 @@ export interface TaskStep {
 }
 
 export interface AgentTask {
+  policy?: import('./routing').Policy;
   pinned?: boolean;
   plugins?: PluginSnapshot[];
   toolCalls?: ToolAudit[];

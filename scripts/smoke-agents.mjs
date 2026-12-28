@@ -12,7 +12,9 @@ const service = createServer((req, res) => {
   req.on("data", (chunk) => (body += chunk));
   req.on("end", () => {
     requests.push(JSON.parse(body));
-    const content = "agent-result";
+    const content = body.includes("LeenFlow benchmark 1")
+      ? "43"
+      : "agent-result";
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     res.end(
       `data: ${JSON.stringify({ choices: [{ delta: { content } }], usage: { prompt_tokens: 30, completion_tokens: 6, total_tokens: 36, cost_usd: 0.01 } })}\n\ndata: [DONE]\n\n`,
@@ -97,6 +99,35 @@ try {
     await center.getByText(n, { exact: true }).click();
   await button("保存").click();
   await center.locator("article").waitFor();
+  await page.locator("[data-page=usage]").click();
+  await page.locator("[data-strategy]").selectOption("cheap");
+  await page.locator(".routing-panel form button").click();
+  await page.waitForFunction(
+    async () =>
+      (await window.leenflow.getState()).settings.policy?.strategy === "cheap",
+  );
+  await page.locator("[data-benchmark]").click();
+  await page.waitForFunction(
+    async () =>
+      (await window.leenflow.getState()).tasks[0]?.status ===
+      "awaiting-approval",
+  );
+  assert.equal(requests.length, 1);
+  await page.evaluate(async () => {
+    const api = window.leenflow;
+    await api.approveStep((await api.getState()).tasks[0].id);
+  });
+  await page.waitForFunction(
+    async () =>
+      (await window.leenflow.getState()).tasks[0]?.status === "completed",
+  );
+  await page.locator("[data-page=usage]").click();
+  await page.locator(".routing-panel").getByText(/1\/1/).waitFor();
+  assert.equal(requests.length, 2);
+  assert.doesNotMatch(JSON.stringify(requests[1]), /我喜欢短文/);
+  console.log(
+    "PASS: routing policy and approved benchmark without private context",
+  );
   console.log(
     "PASS: agent presets, persistent memory, explicit attach, model approval, team setup.",
   );

@@ -13,6 +13,7 @@ import { studioText } from "./studio-i18n";
 import { translate } from "./i18n";
 
 type Props = {
+  routing?: React.ReactNode;
   tasks: AgentTask[];
   locale: Locale;
   onChanged: () => Promise<void>;
@@ -157,7 +158,7 @@ function Details({
     </details>
   );
 }
-export function UsagePage({ tasks, locale, onChanged, onError }: Props) {
+export function UsagePage({ routing, tasks, locale, onChanged, onError }: Props) {
   const [filter, setFilter] = useState("");
   const groups = summarize(tasks);
   const s = (key: Parameters<typeof studioText>[1]) => studioText(locale, key);
@@ -175,6 +176,7 @@ export function UsagePage({ tasks, locale, onChanged, onError }: Props) {
           <p>{s("metrics")}</p>
         </div>
       </header>
+      {routing}
       <div className="studio-row">
         <input
           type="search"
