@@ -1,0 +1,299 @@
+dialog.arcade {
+  width: min(848px, 95vw);
+  padding: 0;
+  max-height: 95dvh;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.arcade > header,
+.arcade > header strong,
+.arcade > header div,
+.game-choice,
+.next-gems {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.arcade > header {
+  border-bottom: 1px solid var(--border);
+  padding: 16px 20px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.arcade > header strong {
+  font-size: 16px;
+  gap: 9px;
+}
+.arcade > header strong svg {
+  color: var(--accent);
+}
+.arcade > header button {
+  border-color: transparent;
+  padding: 9px;
+}
+.arcade button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 650;
+  border-color: var(--accent);
+}
+.play-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 238px;
+  align-items: center;
+  justify-items: center;
+  gap: 26px;
+  padding: 26px;
+  background: var(--bg);
+  min-height: min(540px, 76dvh);
+}
+.play-area aside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.play-area aside h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.play-area aside p,
+.play-area aside small,
+.next-gems {
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.65;
+  font-size: 13px;
+}
+.game-choice button {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 3px;
+  overflow-wrap: anywhere;
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.five-board {
+  width: min(100%, calc(95dvh - 142px));
+  aspect-ratio: 1;
+  padding: 2.2%;
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  grid-template-rows: repeat(15, 1fr);
+  border-radius: 13px;
+  background: linear-gradient(125deg, #f9dba2, #edbf79);
+  box-shadow:
+    inset 0 0 0 3px #bb854b66,
+    0 4px 0 #a86d3e;
+}
+.arcade .five-board button,
+.arcade .five-board button:hover {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+  background:
+    linear-gradient(#815834, #815834) center/1px 100% no-repeat,
+    linear-gradient(#815834, #815834) center/100% 1px no-repeat;
+}
+.five-board
+  button:is(
+    :nth-child(49),
+    :nth-child(57),
+    :nth-child(113),
+    :nth-child(169),
+    :nth-child(177)
+  ):before {
+  content: "";
+  width: 18%;
+  aspect-ratio: 1;
+  position: absolute;
+  border-radius: 50%;
+  background: #644125;
+}
+.five-board button:focus-visible {
+  outline: 2px solid #894105;
+  outline-offset: -2px;
+}
+.five-board button:after {
+  content: "";
+  width: 84%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  position: relative;
+}
+.five-board [data-stone="0"]:hover:after {
+  background: #33241042;
+}
+.five-board [data-stone="1"]:after {
+  background: radial-gradient(circle at 34% 25%, #57606b, #1c202b 50%, #090c13);
+  box-shadow: 0 2px 3px #301a1370;
+}
+.five-board [data-stone="2"]:after {
+  background: radial-gradient(circle at 34% 25%, #fff, #fff 27%, #d3d2cd);
+  box-shadow: 0 2px 3px #301a1370;
+}
+.five-board .last:after {
+  outline: 2px solid #ec6540;
+  outline-offset: -5px;
+}
+.five-board .winning:after {
+  outline: 3px solid #d83320;
+}
+.cargo-board {
+  display: grid;
+  width: 100%;
+  background: #d5e4d9;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 4px #324a4b;
+}
+.cargo-board > div {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px #c5dacf;
+}
+.cargo-board .wall {
+  background: #537272;
+  box-shadow:
+    inset 0 4px #70918e,
+    inset 0 -5px #3e595b;
+  border: 1px solid #395957;
+  border-radius: 5px;
+}
+.cargo-board .dock:before {
+  content: "";
+  position: absolute;
+  width: 48%;
+  aspect-ratio: 1;
+  border: 3px dashed #428467;
+  border-radius: 50%;
+}
+.crate,
+.courier {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 82%;
+  aspect-ratio: 1;
+  border-radius: 12%;
+  background: #edac59;
+  box-shadow:
+    inset 0 0 0 3px #9d572e,
+    inset 0 0 0 6px #ffce83,
+    0 3px #8f512c;
+  font: 700 26px/1 sans-serif;
+  color: #9d572e;
+}
+.dock .crate {
+  background: #287e61;
+  box-shadow:
+    inset 0 0 0 3px #186648,
+    0 3px #175941;
+  color: white;
+}
+.courier {
+  width: 72%;
+  border-radius: 45% 45% 35% 35%;
+  background: #4e65b5;
+  box-shadow:
+    inset 0 3px #8f9dea,
+    0 3px #283475;
+}
+.courier:before {
+  content: "";
+  width: 65%;
+  height: 38%;
+  border-radius: 15px;
+  background:
+    radial-gradient(circle at 30% 48%, #fff 12%, transparent 14%),
+    radial-gradient(circle at 70% 48%, #fff 12%, transparent 14%), #202a55;
+}
+.star-field {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  position: relative;
+  width: min(100%, 300px, calc((95dvh - 154px) * 0.615));
+  border-radius: 14px;
+  padding: 12px;
+  background: #182039;
+  box-shadow: 0 4px #0d132a;
+}
+.star-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.star-field > div {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #121a307a;
+  border-radius: inherit;
+}
+.arcade [data-gem] {
+  aspect-ratio: 1;
+  border-radius: 28%;
+  display: grid;
+  place-items: center;
+  font: 700 15px/1 sans-serif;
+  color: #172441;
+  background: #263150;
+}
+.arcade .ghost {
+  outline: 1px dashed #c5cff4;
+  outline-offset: -2px;
+}
+.arcade [data-gem="1"] {
+  background: #81dfcc;
+}
+.arcade [data-gem="1"]:after {
+  content: "●";
+}
+.arcade [data-gem="2"] {
+  background: #ffb784;
+}
+.arcade [data-gem="2"]:after {
+  content: "◆";
+}
+.arcade [data-gem="3"] {
+  background: #c4abff;
+}
+.arcade [data-gem="3"]:after {
+  content: "▲";
+}
+.arcade [data-gem="4"] {
+  background: #fbdf77;
+}
+.arcade [data-gem="4"]:after {
+  content: "★";
+}
+.next-gems i {
+  width: 20px;
+  flex: none;
+}
+.next-gems {
+  flex-wrap: wrap;
+}
+@media (max-width: 740px) {
+  .play-area {
+    grid-template-columns: 1fr;
+  }
+  .play-area aside {
+    max-width: 420px;
+  }
+}

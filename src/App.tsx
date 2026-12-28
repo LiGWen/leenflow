@@ -87,6 +87,22 @@ import { KnowledgePage, CodeWorkspace } from './LocalFiles';
 import { UsagePage } from './UsagePage';
 import { studioText } from './studio-i18n';
 import './studio.css';
+import { Gamepad2 } from 'lucide-react';
+import { desktopText } from '../shared/desktop';
+import { gameText } from './games/labels';
+import { lazy, Suspense } from 'react';
+import { useRelease } from './useRelease';
+import { removeLibrary } from './local-library';
+import './desktop.css';
+const Arcade = lazy(() => import('./games/Arcade'));
+type View = 'everyday' | 'pro' | 'develop';
+function initialView(): View {
+  try {
+    const saved = localStorage.getItem('lf.view');
+    if (saved === 'everyday' || saved === 'develop') return saved;
+  } catch { /* Session only. */ }
+  return 'pro';
+}
 const api = window.leenflow;
 const initial: AppState = {
   templates: [],
@@ -106,7 +122,7 @@ const initial: AppState = {
     theme: "default",
     backgroundImage: "",
   },
-  version: "0.1.5",
+  version: "0.1.6",
   platform: "win32",
   secureStorageAvailable: false,
 };
@@ -152,13 +168,18 @@ export default function App() {
   const [selected, setSelected] = useState("");
   const [workspace, setWorkspace] = useState("default");
   const [project, setProject] = useState("*");
+  const [view, changeView] = useState<View>(initialView);
+  const [games, showGames] = useState<'unused'|'open'|'closed'>('unused');
+  const [codeDirty, setCodeDirty] = useState(false);
+  const [docsDirty, setDocsDirty] = useState(false);
+  const [flowDirty, setFlowDirty] = useState(false);
   const [loading, setLoading] = useState(Boolean(api));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const {
     current,
     patch,
-    clear, stageNew,
+    clear, stageNew, hasDrafts,
     key: draftKey,
   } = useDrafts(state, workspace, project, selected);
   const { text: draft, mode, localOnly, preferred } = current;
@@ -208,6 +229,20 @@ export default function App() {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const locale = state.settings.locale;
+  const d = (key: Parameters<typeof desktopText>[1]) => desktopText(locale,key);
+  const release = useRelease(locale);
+  const dirty = hasDrafts || codeDirty || docsDirty || flowDirty;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
+    window.addEventListener('beforeunload',warn);
+    return () => window.removeEventListener('beforeunload',warn);
+  }, [dirty]);
+  function canSwitch(nextWorkspace: string, nextProject: string) {
+    const changesWorkspace = nextWorkspace !== workspace;
+    const changesScope = changesWorkspace || (nextProject === '*' ? '' : nextProject) !== (project === '*' ? '' : project);
+    return !(changesWorkspace && codeDirty || changesScope && (docsDirty || flowDirty)) || window.confirm(d('discard'));
+  }
   const t = (key: MessageKey) => translate(locale, key);
   const handleError = (e: unknown) => setError(safeError(e));
   const refresh = async () => {
@@ -397,6 +432,7 @@ export default function App() {
     setTimeout(() => textarea.current?.focus(), 0);
   };
   const openTask = (item: AgentTask) => {
+    if (!canSwitch(item.workspaceId ?? state.workspaces[0].id, item.projectId ?? '')) return;
     setSelectedPlugins([]);
     setWorkspace(item.workspaceId ?? state.workspaces[0].id);
     setProject(item.projectId ?? "");
@@ -468,11 +504,13 @@ export default function App() {
       minute: "2-digit",
     }).format(new Date(value));
   const chooseWorkspace = (id: string) => {
+    if (!canSwitch(id,'*')) return;
     setWorkspace(id);
     setProject("*");
     setSelected("");
   };
   const chooseProject = (id: string) => {
+    if (!canSwitch(workspace,id)) return;
     setProject(id);
     setSelected("");
   };
@@ -483,10 +521,11 @@ export default function App() {
     if (
       !api ||
       !window.confirm(
-        `${t("confirmDelete")}\n${value.name}\n${t("deleteScope")}${kind === "workspace" && state.templates.some((template) => template.workspaceId === value.id) ? `\n${t("remove")} · ${l("library")} (${state.templates.filter((template) => template.workspaceId === value.id).length})` : ""}`,
+        `${t("confirmDelete")}\n${value.name}\n${t("deleteScope")}\n${studioText(locale,'clearDocs')} · ${studioText(locale,'knowledge')}${kind === "workspace" && state.templates.some((template) => template.workspaceId === value.id) ? `\n${t("remove")} · ${l("library")} (${state.templates.filter((template) => template.workspaceId === value.id).length})` : ""}`,
       )
     )
       return;
+    if (!canSwitch(kind === 'workspace' ? '' : workspace, '*')) return;
     await (kind === "workspace"
       ? api.deleteWorkspace(value.id)
       : api.deleteProject(value.id));
@@ -497,10 +536,13 @@ export default function App() {
       setWorkspace(next.workspaces[0].id);
       setProject("*");
     } else setProject("*");
+    try { removeLibrary(kind, value.id); } catch { handleError(studioText(locale,'storageError')); }
   };
   const saveScope = async (e: FormEvent) => {
     e.preventDefault();
     if (!scopeEditor || !api) return;
+    if (!canSwitch(scopeEditor.kind === 'workspace' ? scopeEditor.id ?? '' : workspace,
+      scopeEditor.kind === 'workspace' ? '*' : scopeEditor.id ?? 'new')) return;
     await perform(async () => {
       if (scopeEditor.kind === "workspace") {
         const w = await api.saveWorkspace({
@@ -734,7 +776,10 @@ export default function App() {
               { id: "discovery", icon: Compass },
               { id: "plugins", icon: Puzzle },
             ] as const
-          ).map(({ id, icon: Icon }) => (
+          ).filter(({id}) => view === 'pro' || (view === 'everyday'
+            ? ['chat','history','knowledge','models','discovery','usage']
+            : ['code','chat','history','knowledge','models','plugins','compare','flow']).includes(id))
+            .map(({ id, icon: Icon }) => (
             <button
               key={id} title={label(id)} aria-label={label(id)} aria-current={page===id?'page':undefined} data-page={id}
               className={page === id ? "selected" : ""}
@@ -793,6 +838,19 @@ export default function App() {
               {projectData?.name ?? label(page)}
             </strong>
           </div>
+          <div className="view-picker" role="group" aria-label={d('view')}>
+            {(['everyday','pro','develop'] as const).map(v => (
+              <button key={v} data-view={v} aria-pressed={view === v} onClick={() => {
+                changeView(v);
+                setPage(v === 'develop' ? 'code' : 'chat');
+                setError(''); setSelectedPlugins([]);
+                try { localStorage.setItem('lf.view',v); } catch { /* Session only. */ }
+              }}>{d(v)}</button>
+            ))}
+          </div>
+          <button className="game-trigger" onClick={() => showGames('open')} aria-haspopup="dialog">
+            <Gamepad2 size={17}/>{gameText(locale,'games')}
+          </button>
           <select
             aria-label={t("language")}
             value={locale}
@@ -808,6 +866,7 @@ export default function App() {
             ))}
           </select>
         </header>
+        {page!=='settings' && release.prompt && <div className="banner">{release.prompt}</div>}
         {!api && <div className="banner">{t("preview")}</div>}
         {error && (
           <div className="banner error" role="alert">
@@ -1123,7 +1182,10 @@ export default function App() {
                         );
                       })}
                     </div>
-                    <p className="small-note">{t("projectHint")}</p>
+                    {api && !state.providers.length ? <div className="setup-actions">
+                      <button onClick={()=>setPage('models')}><Network size={15}/>{d('setup')}</button>
+                      <button onClick={()=>setPage('discovery')}><Compass size={15}/>{d('local')}</button>
+                    </div> : <p className="small-note">{t("projectHint")}</p>}
                   </div>
                 )}
                 <form className="composer" onSubmit={(e) => void send(e)}>
@@ -1271,9 +1333,9 @@ export default function App() {
             )}
             <div hidden={!isStudio} className="studio-host">
               <div hidden={page!=='compare'}><ComparePage key={scopeKey} {...studio}/></div>
-              <div hidden={page!=='flow'}><WorkflowPage key={scopeKey} {...studio}/></div>
-              <div hidden={page!=='knowledge'}><KnowledgePage key={workspace} {...studio} onDraft={onDraft}/></div>
-              <div hidden={page!=='code'}><CodeWorkspace key={workspace} {...studio} onDraft={onDraft}/></div>
+              <div hidden={page!=='flow'}><WorkflowPage key={scopeKey} {...studio} onDirtyChange={setFlowDirty}/></div>
+              <div hidden={page!=='knowledge'}><KnowledgePage key={scopeKey} {...studio} onDirtyChange={setDocsDirty} onDraft={onDraft}/></div>
+              <div hidden={page!=='code'}><CodeWorkspace key={workspace} {...studio} onDirtyChange={setCodeDirty} onDraft={onDraft}/></div>
               {page==='usage'&&<UsagePage tasks={scoped} locale={locale} onChanged={refresh} onError={handleError}/>}
             </div>
             {page === "plugins" && (
@@ -1407,6 +1469,16 @@ export default function App() {
                 </div>
                 <div className="provider-presets">
                   {[
+                    ...[
+                      ['Ollama','http://127.0.0.1:11434/v1'],
+                      ['LM Studio','http://127.0.0.1:1234/v1'],
+                      ['OpenRouter','https://openrouter.ai/api/v1'],
+                      ['Kimi','https://api.moonshot.cn/v1'],
+                      ['通义千问','https://dashscope.aliyuncs.com/compatible-mode/v1'],
+                      ['Mistral','https://api.mistral.ai/v1'],
+                      ['xAI','https://api.x.ai/v1'],
+                      ['硅基流动','https://api.siliconflow.cn/v1'],
+                    ].map(([name,baseUrl]) => ({name,baseUrl,kind:'openai-compatible',model:''})),
                     {
                       name: "OpenAI",
                       kind: "openai-compatible",
@@ -1583,6 +1655,7 @@ export default function App() {
                     </p>
                   </div>
                 </div>
+                {release.section}
                 <section className="settings-section">
                   <h2>
                     <Globe2 size={19} />
@@ -1768,6 +1841,9 @@ export default function App() {
           </>
         )}
       </main>
+      {games !== 'unused' && <Suspense fallback={null}>
+        <Arcade open={games==='open'} locale={locale} onClose={()=>showGames('closed')} />
+      </Suspense>}
       {editor && (
         <div className="modal-backdrop">
           <section

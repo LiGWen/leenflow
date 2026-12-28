@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Bot, GripVertical, ListFilter, Plus, Puzzle, Trash2, Workflow } from 'lucide-react';
 import { promptLimit } from '../shared/templates';
 import { translate } from './i18n';
@@ -9,7 +9,7 @@ import { inProgress, type StudioProps } from './ComparePage';
 
 const icons = {step:Bot,condition:ListFilter,plugin:Puzzle};
 const makeNode=(kind:NodeKind):FlowNode=>({id:crypto.randomUUID(),kind,text:'',model:'',plugin:''});
-export function WorkflowPage({tasks,providers,plugins,localOnly,workspaceId,projectId,locale,onOpen,onError,onModels}:StudioProps){
+export function WorkflowPage({tasks,providers,plugins,localOnly,workspaceId,projectId,locale,onOpen,onError,onModels,onDirtyChange}:StudioProps & {onDirtyChange:(value:boolean)=>void}){
  const t=(key:Parameters<typeof translate>[1])=>translate(locale,key);
  const s=(key:Parameters<typeof studioText>[1])=>studioText(locale,key);
  const [nodes,setNodes]=useState(()=>[makeNode('step')]);
@@ -18,6 +18,8 @@ export function WorkflowPage({tasks,providers,plugins,localOnly,workspaceId,proj
  const [busy,setBusy]=useState(false);
  const [preview,setPreview]=useState(false);
  const dragging=useRef<string | null>(null);
+ const dirty = Boolean(input.trim() || nodes.length > 1 || nodes.some(n => n.text || n.model || n.plugin));
+ useEffect(() => { onDirtyChange(dirty); }, [dirty,onDirtyChange]);
  const flow=evaluateFlow(input,nodes,runs,tasks);
  const current=nodes[flow.index];
  const enabled=providers.filter(p=>p.enabled&&(!localOnly||p.local));

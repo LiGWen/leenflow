@@ -1,6 +1,6 @@
 {
   "name": "leenflow",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "description": "灵流 · 面向每个人的多模型 AI 工作台",
@@ -20,7 +20,7 @@
     "preview:web": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
-    "test:desktop": "npm run build && node scripts/smoke.mjs && node scripts/smoke-plugins.mjs && node scripts/smoke-studio.mjs",
+    "test:desktop": "npm run build && node scripts/smoke.mjs && node scripts/smoke-plugins.mjs && node scripts/smoke-studio.mjs && node scripts/smoke-arcade.mjs",
     "test:packaged": "node scripts/smoke-packaged.mjs",
     "icons": "node scripts/icon.mjs",
     "build": "npm run typecheck && electron-vite build",
@@ -50,6 +50,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.0.0",
     "electron-vite": "^6.0.0",
+    "monaco-editor": "0.55.1",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "sharp": "^0.35.6",
@@ -58,6 +59,7 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
+    "monaco-editor": { "dompurify": "3.5.2" },
     "tar": "^8.1.12",
     "minimatch@>=7": "^11.0.20",
     "semver@>=7": "^7.8.6"
@@ -74,6 +76,12 @@
       "dist-electron/**",
       "build/icon.png",
       "package.json"
+    ],
+    "extraResources": [
+      { "from": "node_modules/monaco-editor/LICENSE", "to": "licenses/monaco-editor.txt" },
+      { "from": "node_modules/monaco-editor/ThirdPartyNotices.txt", "to": "licenses/monaco-third-party.txt" },
+      { "from": "node_modules/dompurify/LICENSE", "to": "licenses/dompurify.txt" },
+      { "from": "node_modules/marked/LICENSE.md", "to": "licenses/marked.md" }
     ],
     "asar": true,
     "win": {

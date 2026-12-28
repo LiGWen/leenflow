@@ -739,6 +739,7 @@ try {
   );
   console.log(JSON.stringify(info));
 } finally {
+  await desktop?.evaluate(({ dialog }) => { dialog.showMessageBoxSync = () => 1; });
   await desktop?.close();
   await new Promise((resolve) => server.close(resolve));
   await rm(profile, {

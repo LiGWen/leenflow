@@ -1,0 +1,105 @@
+.text-drop {
+  border: 1px dashed var(--accent);
+  border-radius: 12px;
+  color: var(--accent);
+  text-align: center;
+  padding: 14px;
+  margin: 12px 0;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.file-tabs {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  overflow: auto;
+  margin-bottom: 12px;
+}
+.file-tabs button {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.file-tabs button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.monaco-host {
+  height: clamp(270px, 42vh, 600px);
+  margin: 14px 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.studio-sheet .monaco-host textarea {
+  margin: 0;
+  resize: none;
+  padding: 0;
+  border: none;
+  max-height: none;
+}
+.monaco-host button {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.lf-topbar {
+  gap: 12px;
+}
+.lf-topbar .view-picker {
+  gap: 2px;
+  flex: none;
+  margin-left: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+}
+.view-picker button,
+.game-trigger {
+  padding: 6px 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.view-picker button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 7px;
+}
+.view-picker button[aria-pressed="true"] {
+  background: var(--panel);
+  box-shadow: 0 1px 4px #17213623;
+  color: var(--accent);
+  font-weight: 650;
+}
+.game-trigger svg,
+.setup-actions svg {
+  color: var(--accent);
+}
+.setup-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 15px 0;
+}
+.setup-actions button {
+  font-size: 12px;
+}
+.lf-sidebar nav button:last-child:nth-child(even) {
+  grid-column: auto;
+}
+@media (max-width: 1100px) {
+  .lf-topbar {
+    padding-inline: 16px;
+    gap: 8px;
+  }
+  .view-picker button,
+  .game-trigger {
+    padding: 6px 8px;
+  }
+  .lf-topbar select {
+    width: 110px;
+  }
+}

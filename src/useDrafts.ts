@@ -100,5 +100,5 @@ export function useDrafts(
     update(prev => new Map(prev).set(target, entry));
     return true;
   }
-  return { current, patch, clear, key, stageNew };
+  return { current, patch, clear, key, stageNew, hasDrafts: [...entries.values()].some(d => d.text.trim()) };
 }

@@ -2,11 +2,13 @@
 
 把零散的会议记录整理成行动清单，下次开会还能沿用同一套提问。灵流是一款多模型 AI 桌面工作台，你可以接入本机或云端模型，按项目管理对话，在发送前确认内容交给谁。
 
-> 当前版本：0.1.5 开发预览。新增模型对比、用量中心、可视化工作流、临时知识库和编程空间。见 [0.1.5 使用说明](docs/release-0.1.5.md) 和 [提示词与对话整理](docs/release-0.1.4.md)。
+> **0.1.6 开发预览** · [本版使用说明](docs/release-0.1.6.md) · [工作流、文档问答与用量](docs/release-0.1.5.md) · [提示词与对话整理](docs/release-0.1.4.md)
+
+在顶部切换「日常」「专业」「编程」。编程空间支持多文件标签、Monaco 编辑器和快照回滚；知识库可按项目明确保存到本机。想休息时，点「小游戏」就能离线玩五子棋、星落消除和推箱子，按 `Esc` 回到原页面。
 
 ## 下载桌面版
 
-[GitHub Releases 下载页面](https://github.com/LiGWen/leenflow/releases) 的 **Assets** 中，Windows x64 选择 `x64-setup.exe`，M 系列 Mac 选择 `mac-arm64.dmg`，Intel Mac 选择 `mac-x64.dmg`。`SHA256SUMS.txt` 用于核对安装文件，Source code 是源码而非安装包。预览版未签名、未公证。
+[下载最新版](https://github.com/LiGWen/leenflow/releases/latest) 的 **Assets** 中，Windows x64 选择 `x64-setup.exe`，M 系列 Mac 选择 `mac-arm64.dmg`，Intel Mac 选择 `mac-x64.dmg`。`SHA256SUMS.txt` 用于核对安装文件，Source code 是源码而非安装包。预览版未签名、未公证。
 
 详细更新见 [版本更新记录](CHANGELOG.md)。
 
@@ -60,7 +62,7 @@ npm run test:desktop
 npm run dist:win
 ```
 
-安装程序输出到 `release/LeenFlow-0.1.5-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
+安装程序输出到 `release/LeenFlow-0.1.6-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
 
 目前未配置代码签名证书，Windows SmartScreen 可能提示未知发布者。正式发行前应使用自己的签名证书签名，禁止通过关闭系统安全保护解决。
 
@@ -86,7 +88,7 @@ npm run dist:win
 - 请求最长 180 秒，输出最多 20 万字符，最多同时运行 3 个任务。中途取消可能仍产生已发起调用的服务商费用。
 - 重启后未完成任务标为取消，不自动重发。用量中心按币种汇总保留任务中的已知费用；可按账单逐笔补录或重置。缺失费用不估算，不能替代供应商账单。
 - 不自动回退到其他模型，避免未经授权更换数据接收方；执行失败会显示错误。
-- 文档和代码可以先预览，再确认发送给选定的模型，也可只转入草稿。项目目录按用户选择列出支持的文件名，点击才读取文件。AI 代码建议先看差异、接受到编辑器，另存时再次确认。工作空间内临时共享，切换或退出前请先另存。
+- 文档和代码可以先预览，再确认发送给选定的模型，也可只转入草稿。项目目录按用户选择列出支持的文件名，点击才读取文件。AI 代码建议先看差异、接受到编辑器，另存时再次确认。代码按工作空间临时共享。知识库按项目隔离，默认临时；主动保存时文件名和提取文字以明文存入本机，独立于对话历史开关。
 
 ## 工程结构
 

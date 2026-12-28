@@ -270,6 +270,17 @@ try {
   await pick("hello.ts", "const greeting = 1;");
   const code = page.locator(".code-page");
   await code.locator(".source-editor").fill("const greeting = 2;");
+  await code.locator('.take-snapshot').click();
+  await code.locator('.code-toggle').click();
+  await code.locator('.monaco-host .view-lines').waitFor();
+  await code.locator('.monaco-host .view-lines').click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('const scratch = 3;');
+  await code.locator('.restore-snapshot:enabled').waitFor();
+  await code.locator('.code-toggle').click();
+  assert.equal(await code.locator('.source-editor').inputValue(),'const scratch = 3;');
+  await code.locator('.restore-snapshot').click();
+  assert.equal(await code.locator('.source-editor').inputValue(),'const greeting = 2;');
   await button("修改差异").click();
   assert.equal(await code.locator(".added").count(), 1);
   assert.equal(await code.locator(".removed").count(), 1);
@@ -289,7 +300,7 @@ try {
   await code.locator("textarea").last().fill("解释代码");
   await code.locator(".stage-text button").first().click();
   await code.locator(".stage-text button").first().click();
-  await page.getByRole("alert").waitFor();
+  await page.locator('.banner.error[role=alert]').waitFor();
   await nav("chat");
   assert.match(await prompt.inputValue(), /Bookstore notes/);
   assert.equal(seen.length, 5);
@@ -351,6 +362,10 @@ try {
     "const score = 1;",
   );
   assert.equal(await code.locator(".code-diff button").isDisabled(), true);
+  await code.locator('.restore-snapshot').click();
+  assert.equal(await code.locator('.source-editor').inputValue(),'const score = 1;');
+  await code.locator('.file-tabs button').first().click();
+  assert.equal(await code.locator('.source-editor').inputValue(),'const greeting = 2;');
   await nav("usage");
   const firstGroup = page.locator(".usage-group").first();
   await firstGroup.locator("summary").click();
@@ -391,10 +406,36 @@ try {
       );
     }
   }
+  await nav('knowledge');
+  page.once('dialog', d=>d.accept());
+  await knowledge.locator('.save-library').click();
+  await knowledge.locator('.clear-library:enabled').waitFor();
+  await app.evaluate(({dialog})=>{dialog.showMessageBoxSync=()=>1;});
+  await page.reload();
+  await page.locator('#prompt').waitFor();
+  await nav('knowledge');
+  assert.equal(await knowledge.locator('.doc-row').count(),4);
+  page.once('dialog', d=>d.accept());
+  await knowledge.locator('.clear-library').click();
+  await knowledge.locator('.clear-library:disabled').waitFor();
+  await page.reload();
+  await page.locator('#prompt').waitFor();
+  await nav('knowledge');
+  assert.equal(await knowledge.locator('.doc-row').count(),0);
+  page.once('dialog', d=>d.accept());
+  await knowledge.locator('.text-drop').evaluate(el=>{
+    const dataTransfer=new DataTransfer();
+    dataTransfer.items.add(new File(['from drop'],'dragged.md'));
+    el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
+  });
+  await knowledge.locator('.doc-row').filter({hasText:'dragged.md'}).waitFor();
+  assert.equal(seen.length,7);
+  console.log('PASS: library explicit persistence, reload, removal, text drop.');
   console.log(
     "PASS: 3-way compare, reported usage, catalog, drag/condition/plugin approvals, PDF/DOCX/XLSX/MD, reviewed draft, source diff/save, 8 locales.",
   );
 } finally {
+  await app?.evaluate(({ dialog }) => { dialog.showMessageBoxSync = () => 1; });
   await app?.close();
   server.closeAllConnections();
   server.close();

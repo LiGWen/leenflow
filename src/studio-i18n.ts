@@ -1,6 +1,15 @@
 import { LOCALES, type Locale } from '../shared/types';
 
 const labels = {
+  dropText:['拖入一个 UTF-8 文本文件（TXT / MD / CSV），确认后仅在本机读取','拖入 UTF-8 文字檔，確認後在本機讀取','Drop one UTF-8 TXT, MD or CSV. Confirm to read locally.','UTF-8 の TXT・MD・CSV をドロップし確認後に読み込み','UTF-8 TXT, MD, CSV를 끌어 놓고 확인 후 로컬에서 읽기','Suelta un TXT, MD o CSV UTF-8 y confirma su lectura local.','Déposez un TXT, MD ou CSV UTF-8 et confirmez la lecture locale.','UTF-8 TXT, MD oder CSV ablegen und lokales Lesen bestätigen.'],
+  storageHint:['默认临时。保存会将本项目的全部文件名和提取文字以明文存到本机，替换上次保存的内容。','預設暫存。儲存會以本專案檔名與文字明文取代上次內容。','Temporary by default. Save replaces this project’s local plaintext copy of names and text.','既定は一時保存。保存でこのプロジェクトの名前と本文を平文で上書き。','기본 임시 보관. 저장 시 프로젝트 파일명과 텍스트를 로컬 평문으로 덮어씁니다.','Temporal. Guardar reemplaza los nombres y textos locales sin cifrar de este proyecto.','Temporaire. Enregistrer remplace les noms et textes locaux en clair du projet.','Standardmäßig temporär. Speichern ersetzt die lokale Klartextkopie der Namen und Texte im Projekt.'],
+  storeDocs:['保存到本机','儲存到本機','Save locally','端末に保存','로컬 저장','Guardar localmente','Enregistrer localement','Lokal speichern'],
+  clearDocs:['清除本机副本','清除本機副本','Delete local copy','端末のコピーを削除','로컬 사본 삭제','Borrar copia local','Effacer la copie locale','Lokale Kopie löschen'],
+  storageError:['无法读写本机副本，请检查存储空间和内容大小。','無法讀寫本機副本，請檢查空間。','Local copy unavailable. Check space and size.','保存容量を確認してください。','저장 공간과 크기를 확인하세요.','Comprueba espacio y tamaño.','Vérifiez la taille et l’espace libre.','Größe und Speicher prüfen.'],
+  snapshot:['保存快照','儲存快照','Snapshot','スナップショット','스냅샷','Capturar','Instantané','Snapshot'],
+  restore:['回滚快照','還原快照','Restore snapshot','復元','복원','Restaurar','Restaurer','Wiederherstellen'],
+  plain:['纯文本','純文字','Plain text','テキスト','텍스트','Texto','Texte','Text'],
+  unsaved:['未保存','未儲存','Unsaved','未保存','미저장','Sin guardar','Non enregistré','Ungespeichert'],
   folder:['打开项目文件夹','開啟專案資料夾','Open folder','フォルダを開く','폴더 열기','Abrir carpeta','Ouvrir un dossier','Ordner öffnen'],
   closeTree:['关闭目录','關閉目錄','Close tree','一覧を閉じる','목록 닫기','Cerrar árbol','Fermer le dossier','Baum schließen'],
   filterFiles:['筛选项目文件','篩選專案檔案','Filter files','ファイルの絞り込み','파일 필터','Filtrar archivos','Filtrer les fichiers','Dateien filtern'],

@@ -1,4 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  droppedText,
+  libraryKey,
+  loadLibrary,
+  snapshot,
+} from "./local-library";
+const Editor = lazy(() => import("./CodeEditor"));
 import { FileAssistant } from "./FileAssistant";
 import { ProjectBrowser } from "./ProjectBrowser";
 import type { StudioProps } from "./ComparePage";
@@ -16,6 +23,7 @@ import { studioText } from "./studio-i18n";
 import { pdfText } from "./pdf";
 
 interface Props extends StudioProps {
+  onDirtyChange: (value: boolean) => void;
   onDraft: (text: string) => void;
 }
 const api = window.leenflow;
@@ -43,7 +51,7 @@ function PageHead({
           <Icon size={24} /> {s(code ? "code" : "knowledge")}
         </h1>
         <p>{info}</p>
-        <p>{s("temporary")}</p>
+        <p>{s(code ? "temporary" : "storageHint")}</p>
       </div>
       <button
         className="primary import-files"
@@ -59,7 +67,27 @@ function PageHead({
 export function KnowledgePage(props: Props) {
   const { locale, onError } = props;
   const s = lang(locale);
-  const [docs, setDocs] = useState<KnowledgeDocument[]>([]);
+  const key = libraryKey(props.workspaceId, props.projectId);
+  const [copy, setCopy] = useState(() => loadLibrary(key));
+  const [docs, setDocs] = useState(copy.docs);
+  const dirty =
+    docs.length !== copy.docs.length ||
+    docs.some((doc, i) => copy.docs[i] !== doc);
+  useEffect(() => {
+    props.onDirtyChange(dirty);
+  }, [dirty, props.onDirtyChange]);
+  function persist(remove: boolean) {
+    const message = remove ? s("clearDocs") : s("storageHint");
+    if (!window.confirm(message)) return;
+    try {
+      if (remove) localStorage.removeItem(key);
+      else localStorage.setItem(key, snapshot(docs));
+      setCopy({ docs: remove ? [] : docs, failed: false });
+      props.onNotice(remove ? s("clearDocs") : translate(locale, "saved"));
+    } catch {
+      onError(s("storageError"));
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [term, setTerm] = useState("");
   const [question, setQuestion] = useState("");
@@ -75,11 +103,14 @@ export function KnowledgePage(props: Props) {
     setMatched(best);
     setChosen(best.map((_, i) => i));
   }
-  async function load() {
-    if (!api || busy) return;
+  async function load(file?: File) {
+    if (!api || busy || docs.length >= 10) return;
+    if (file && !window.confirm(`${s("dropText")}\n${file.name}`)) return;
     setBusy(true);
     try {
-      const doc = await api.importKnowledge();
+      const doc: KnowledgeDocument | null = file
+        ? await droppedText(file)
+        : await api.importKnowledge();
       if (!doc) return;
       if (docs.some((d) => d.name === doc.name)) throw Error();
       const text = doc.pdf ? await pdfText(doc.pdf) : doc.text;
@@ -105,9 +136,50 @@ export function KnowledgePage(props: Props) {
       <PageHead
         locale={locale}
         info={`PDF · DOCX · XLSX · TXT · MD · CSV  /  ≤ 8 MiB  /  ${docs.length} / 10`}
-        onImport={load}
+        onImport={() => void load()}
         disabled={busy || docs.length >= 10}
       />
+      <div
+        className="text-drop"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const files = e.dataTransfer.files;
+          if (files.length !== 1) {
+            onError(s("errorFile"));
+            return;
+          }
+          void load(files[0]);
+        }}
+      >
+        {s("dropText")}
+      </div>
+      <div className="studio-row studio-sheet">
+        <span role="status">
+          {copy.failed
+            ? s("storageError")
+            : dirty
+              ? s("unsaved")
+              : copy.docs.length
+                ? translate(locale, "saved")
+                : s("knowledge")}{" "}
+          · {copy.docs.length}
+        </span>
+        <button
+          className="save-library"
+          disabled={!api || busy || copy.failed || !dirty || !docs.length}
+          onClick={() => persist(false)}
+        >
+          {s("storeDocs")}
+        </button>
+        <button
+          className="clear-library"
+          disabled={busy || (!copy.failed && !copy.docs.length)}
+          onClick={() => persist(true)}
+        >
+          {s("clearDocs")}
+        </button>
+      </div>
       {busy && <p role="status">{translate(locale, "loading")}</p>}
       {docs.map((doc, i) => (
         <div key={doc.name} className="studio-row doc-row">
@@ -207,7 +279,13 @@ export function KnowledgePage(props: Props) {
   );
 }
 
-type BufferFile = CodeFile & { edited: string };
+type BufferFile = CodeFile & {
+  edited: string;
+  snapshot?: string;
+  exported?: string;
+};
+const unsaved = (file: BufferFile) =>
+  file.edited !== file.text && file.edited !== file.exported;
 export function CodeWorkspace(props: Props) {
   const { locale, onError } = props;
   const [proposal, setProposal] = useState<string>();
@@ -220,6 +298,11 @@ export function CodeWorkspace(props: Props) {
   const [approved, setApproved] = useState(false);
   const [question, setQuestion] = useState("");
   const [saved, setSaved] = useState(false);
+  const [enhanced, setEnhanced] = useState(false);
+  const dirty = files.some(unsaved);
+  useEffect(() => {
+    props.onDirtyChange(dirty);
+  }, [dirty, props.onDirtyChange]);
   const file = files[index];
   const currentFiles = useRef(files);
   currentFiles.current = files;
@@ -269,9 +352,19 @@ export function CodeWorkspace(props: Props) {
     setProposal(next);
     setReview(true);
   }
-  function edit(text: string) {
+  function revise(patch: Partial<BufferFile>) {
+    setFiles((list) => list.map((f) => (f === file ? { ...f, ...patch } : f)));
+  }
+  function edit(text: string, checkpoint = false) {
     reset();
-    setFiles(files.map((f, i) => (i === index ? { ...f, edited: text } : f)));
+    if (text.length > 160000) {
+      onError(s("errorFile"));
+      return;
+    }
+    revise({
+      edited: text,
+      snapshot: checkpoint ? file.edited : file.snapshot,
+    });
   }
   async function load() {
     if (!api || busy) return;
@@ -302,9 +395,12 @@ export function CodeWorkspace(props: Props) {
     if (!api || busy || !approved || !review || !changed) return;
     setBusy(true);
     try {
-      setSaved(
-        await api.exportArtifact({ name: file.name, content: file.edited }),
-      );
+      const exported = await api.exportArtifact({
+        name: file.name,
+        content: file.edited,
+      });
+      if (exported) revise({ exported: file.edited });
+      setSaved(exported);
       setApproved(false);
     } catch (error) {
       onError(error);
@@ -345,7 +441,7 @@ export function CodeWorkspace(props: Props) {
                     >
                       <FileCode size={15} />
                       {f.name}
-                      {f.text !== f.edited ? " *" : ""}
+                      {unsaved(f) ? " *" : ""}
                     </button>
                   ),
               )}
@@ -354,14 +450,56 @@ export function CodeWorkspace(props: Props) {
         </aside>
         {file ? (
           <div className="studio-sheet">
+            <div className="file-tabs">
+              {files.map((f, i) => (
+                <button
+                  key={i}
+                  title={`${f.group}/${f.name}`}
+                  aria-pressed={i === index}
+                  disabled={busy}
+                  onClick={() => select(i)}
+                >
+                  {f.name}
+                  {unsaved(f) ? " •" : ""}
+                </button>
+              ))}
+            </div>
             <div className="studio-row">
-              <strong>{file.name}</strong>
+              <button
+                aria-pressed={enhanced}
+                className="code-toggle"
+                onClick={() => setEnhanced(!enhanced)}
+              >
+                {enhanced ? s("plain") : "Monaco"}
+              </button>
+              <button
+                disabled={busy}
+                className="take-snapshot"
+                onClick={() => {
+                  revise({ snapshot: file.edited });
+                  props.onNotice(s("snapshot") + " ✓");
+                }}
+              >
+                {s("snapshot")}
+              </button>
+              <button
+                disabled={
+                  busy ||
+                  file.snapshot === undefined ||
+                  file.snapshot === file.edited
+                }
+                className="restore-snapshot"
+                onClick={() => edit(file.snapshot!, true)}
+              >
+                {s("restore")}
+              </button>
               <button
                 className="icon-button"
                 aria-label={t("remove")}
                 disabled={busy}
                 onClick={() => {
-                  if (changed && !window.confirm(t("confirmDelete"))) return;
+                  if (unsaved(file) && !window.confirm(t("confirmDelete")))
+                    return;
                   reset();
                   setQuestion("");
                   setFiles(files.filter((_, i) => i !== index));
@@ -371,26 +509,38 @@ export function CodeWorkspace(props: Props) {
                 <Trash2 size={16} />
               </button>
             </div>
-            <textarea
-              className="source-editor"
-              aria-label={file.name}
-              spellCheck={false}
-              disabled={busy}
-              maxLength={160000}
-              value={file.edited}
-              onChange={(e) =>
-                edit(
-                  file.text.includes("\r\n")
-                    ? e.target.value.replace(/\n/g, "\r\n")
-                    : e.target.value,
-                )
-              }
-            />
+            {enhanced ? (
+              <Suspense fallback={<p>{t("loading")}</p>}>
+                <Editor
+                  key={JSON.stringify([file.group, file.name])}
+                  name={file.name}
+                  value={file.edited}
+                  disabled={busy}
+                  onEdit={edit}
+                />
+              </Suspense>
+            ) : (
+              <textarea
+                className="source-editor"
+                aria-label={file.name}
+                spellCheck={false}
+                disabled={busy}
+                maxLength={160000}
+                value={file.edited}
+                onChange={(e) =>
+                  edit(
+                    file.text.includes("\r\n")
+                      ? e.target.value.replace(/\n/g, "\r\n")
+                      : e.target.value,
+                  )
+                }
+              />
+            )}
             <div className="studio-row">
               <button
                 disabled={!changed || busy}
                 onClick={() => {
-                  if (window.confirm(s("reset") + "?")) edit(file.text);
+                  if (window.confirm(s("reset") + "?")) edit(file.text, true);
                 }}
               >
                 {s("reset")}
@@ -439,7 +589,7 @@ export function CodeWorkspace(props: Props) {
                       className="primary apply-proposal"
                       disabled={busy || proposal === file.edited}
                       onClick={() => {
-                        edit(proposal);
+                        edit(proposal, true);
                         setReview(true);
                       }}
                     >

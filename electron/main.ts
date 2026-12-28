@@ -11,6 +11,8 @@ import {
   clipboard,
 } from "electron";
 import { open, writeFile } from "node:fs/promises";
+import { checkRelease } from './releases';
+import { desktopText } from '../shared/desktop';
 import { validateArtifact } from "./artifacts";
 import { importKnowledge, importCodeFiles, readSource } from './knowledge';
 import { ProjectAccess } from './project-tree';
@@ -40,6 +42,7 @@ app.on("second-instance", () => {
 
 const externalUrls = new Set([
   "https://github.com/LiGWen/leenflow",
+  "https://github.com/LiGWen/leenflow/releases/latest",
   "https://github.com/LiGWen/leenflow/issues",
 ]);
 
@@ -121,7 +124,7 @@ async function initialize(): Promise<void> {
     secureStorageAvailable: store.secureStorageAvailable(),
   }));
   const connectingPlugins = new Map<string, AbortController>();
-  app.on("before-quit", () => {
+  app.on("will-quit", () => {
     for (const controller of connectingPlugins.values()) controller.abort();
   });
   handle("plugin:save-mcp", (input) => {
@@ -366,6 +369,13 @@ async function initialize(): Promise<void> {
   );
   handle("task:cancel", (value) => engine!.cancel(id(value)));
   handle("task:delete", (value) => engine!.delete(id(value)));
+  let checking: Promise<string|null> | undefined;
+  handle('app:check-release', () => {
+    if (!checking) checking = checkRelease(app.getVersion(), (url, init) => net.fetch(String(url), init))
+      .catch(() => { throw Error('无法检查更新'); })
+      .finally(() => { checking = undefined; });
+    return checking;
+  });
   handle("app:external", async (url) => {
     if (!externalUrls.has(url))
       throw new Error("仅允许打开项目主页和问题反馈页面。");
@@ -396,6 +406,17 @@ async function initialize(): Promise<void> {
         sandbox: true,
         webSecurity: true,
       },
+    });
+    mainWindow.webContents.on('will-prevent-unload', event => {
+      if (!mainWindow) return;
+      const locale = store.settings().locale;
+      const choice = dialog.showMessageBoxSync(mainWindow, {
+        type: 'warning', message: desktopText(locale, 'quit'),
+        buttons: [desktopText(locale, 'stay'), desktopText(locale, 'leave')],
+        defaultId: 0, cancelId: 0, noLink: true,
+      });
+      // Electron cancels the renderer's veto only after explicit confirmation.
+      if (choice === 1) event.preventDefault();
     });
     mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     mainWindow.webContents.on("will-navigate", (event) =>
@@ -430,7 +451,7 @@ if (lock)
       );
       app.quit();
     });
-app.on("before-quit", () => engine?.shutdown());
+app.on("will-quit", () => engine?.shutdown());
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
