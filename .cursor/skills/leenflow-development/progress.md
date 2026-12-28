@@ -13,6 +13,10 @@
 - 补充版验证：`npm test` 13 个文件共 195 项，`npm run test:desktop`、`npm run dist:win`、`npm run test:packaged` 和 `node scripts/smoke-studio.mjs --packaged` 均通过。Windows x64 本地安装程序 135.3 MiB，SHA-256 `D35AED380D16CFF652B34CF10D489B2F8D74E7FB4E9CD5BAEB5BA59B16FD9E09`。桌面用例使用本地模拟模型和临时文档，不等于真实服务计费或全新系统安装验证。GitHub Windows 51932034189、macOS 51932034193 成功仅对应补充前的 `f546e98`。
 - 以下为首版 `f546e98` 的历史结果：Windows 本机通过 `npm test`（186 项）、`npm run test:desktop`、`npm run dist:win`（含类型检查和构建）、`npm run test:packaged`、`node scripts/smoke-studio.mjs --packaged`。本地未签名 x64 安装程序 135.3 MiB，SHA-256 `DF1D2E86D0ED18F3A219797E76FBA77F65522E8D85DF5938A25CD0901572A967`，仅适用于本地该次构建。未在干净系统安装，云端产物另行核实。
 
+## 2026-12-26 · 0.1.4 首页与用户资料
+
+`main` 的 `1c1d4b1` 保留 0.1.4 隔离环境演示及中文旁白、安装资料、使用教程和产品说明。Windows 构建 51927048497、Mac 双架构构建 51927048502 均成功，旧开发说明见 `docs/development-0.1.0.md`。
+
 ## 0.1.4 提示词与对话整理（历史）
 
 - 用户授权继续丰富灵流。基于 `d7bbc00` 创建 `release-0.1.4`，实现提交 `afb3a1d` 已推送；未修改 main 和旧分支。版本号 0.1.4，无新增 npm 依赖。
