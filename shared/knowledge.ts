@@ -1,4 +1,8 @@
+export const sourceLimit = 2_000_000;
+export const codeExtensions = 'ts tsx js jsx mjs cjs vue html css scss py java kt go rs cpp h c cs php rb swift sql md txt json xml yaml yml liquid gradle kts properties toml cfg ini conf sh ps1 bat cmd cc cxx hpp csproj sln fs cshtml dart lua r scala groovy svelte less graphql proto csv mod sum cmake'.split(' ');
+export type EntryChange = {action:'new'|'mkdir'|'move'|'copy'|'trash'; from?:string; to?:string};
 export interface ProjectTree {
+  directories?:string[];
   id: string;
   name: string;
   files: { id: string; parts: string[] }[];
@@ -9,6 +13,9 @@ export interface CodeFile {
   text: string;
   group: string;
   entryId?: string;
+  treeId?: string;
+  relative?: string;
+  revision?: string;
 }
 
 // Query segmentation is local; only the excerpts the user reviews may leave the app.

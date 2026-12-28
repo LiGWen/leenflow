@@ -43,7 +43,7 @@
 .code-layout{display:grid;grid-template-columns:minmax(182px,25%) minmax(0,1fr);gap:16px}
 .project-browser{padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px}
 .project-browser strong,.project-browser input{display:block;margin:10px 0;width:100%}
-.project-tree{max-height:42vh;overflow:auto}
+.editor-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.project-tools{padding:0;border:0;min-width:0}.project-tools select,.project-savebar select{max-width:100%}.project-savebar{margin-block:10px}.project-savebar label{display:flex;align-items:center;gap:4px}.project-savebar input[type=checkbox]{width:auto}.project-tools p{overflow-wrap:anywhere}.project-tools summary{cursor:pointer}.editor-pair .source-editor{min-width:0}.project-tree{max-height:42vh;overflow:auto}
 .project-tree details{margin-left:8px;border-left:1px solid var(--border);padding-left:6px;overflow-wrap:anywhere}
 .code-layout aside button:hover,.code-layout aside button.selected{background:var(--accent-soft);color:var(--accent)}
 .file-recipient,.file-answer,.stage-text{margin-top:16px}

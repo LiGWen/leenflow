@@ -364,6 +364,12 @@ try {
   assert.equal(await code.locator(".code-diff button").isDisabled(), true);
   await code.locator('.restore-snapshot').click();
   assert.equal(await code.locator('.source-editor').inputValue(),'const score = 1;');
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+  await code.locator('.source-editor').fill('const score = 42;');
+  await page.keyboard.press('Control+s');
+  await code.locator('[data-save-source]:disabled').waitFor();
+  await code.locator('.project-savebar input:enabled').waitFor();
+  assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 42;');
   await code.locator('.file-tabs button').first().click();
   assert.equal(await code.locator('.source-editor').inputValue(),'const greeting = 2;');
   await nav("usage");

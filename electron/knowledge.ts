@@ -3,7 +3,7 @@ import {basename,dirname,extname} from 'node:path';
 import {lstat,open} from 'node:fs/promises';
 import { maxText,type KnowledgeDocument,type CodeFile } from '../shared/knowledge';
 import {parseOffice} from './office';
-const sources=['ts','tsx','js','jsx','mjs','cjs','vue','html','css','scss','py','java','kt','go','rs','cpp','h','c','cs','php','rb','swift','sql','md','txt','json','xml','yaml','yml','liquid'];
+import { codeExtensions as sources } from '../shared/knowledge';
 const docs=['txt','md','csv','pdf','docx','xlsx'];
 const decode=(bytes:Buffer)=>{const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(text.includes('\0'))throw Error();return text;};
 async function selectedFile(path:string,extensions:string[],limit:number){

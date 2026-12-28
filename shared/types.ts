@@ -214,7 +214,14 @@ export interface LeenFlowAPI {
   compareModels(input: ComparisonInput): Promise<string[]>;
   importKnowledge(): Promise<import('./knowledge').KnowledgeDocument | null>;
   importCodeFiles(): Promise<import('./knowledge').CodeFile[]>;
-  chooseCodeProject(): Promise<import('./knowledge').ProjectTree | null>;
+  chooseCodeProject(scope?:string,recentId?:string): Promise<import('./knowledge').ProjectTree | null>;
+  recentCodeProjects(scope:string):Promise<{id:string;name:string}[]>;
+  refreshProject(tree:string):Promise<import('./knowledge').ProjectTree>;
+  projectChange(tree:string,change:import('./knowledge').EntryChange):Promise<import('./knowledge').ProjectTree|null>;
+  projectAccess(tree:string,kind:'save'|'search'|'auto'):Promise<boolean>;
+  projectSave(tree:string,file:string,revision:string,text:string,auto:boolean):Promise<string>;
+  projectSearch(tree:string,query:string):Promise<{id:string;line:number;preview:string;path:string}[]>;
+  projectLog(tree:string):Promise<string[]>;
   cancelProjectScan(): Promise<void>;
   closeCodeProject(treeId: string): Promise<void>;
   openProjectFile(treeId:string, fileId:string): Promise<import('./knowledge').CodeFile>;

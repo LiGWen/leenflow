@@ -1,6 +1,8 @@
 # 灵流研发进度
 
-> 当前版本：0.2.2 开发预览。记录日期：2026-12-28。
+## 编程空间版本记录
+
+- 0.2.3：`electron/project-edit.ts` 处理目录授权、冲突与写入，`src/LocalFiles.tsx` 和 `ProjectBrowser.tsx` 集成。284 项单测通过，桌面测试在临时项目验证 Ctrl+S。具体范围见 `docs/ide.md`。
 
 ## 0.2.2 · 调整未执行的分工、复核和周期预算
 

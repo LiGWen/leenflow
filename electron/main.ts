@@ -15,7 +15,10 @@ import { LeisureBrowser } from './leisure-browser';
 import { checkRelease } from './releases';
 import { desktopText } from '../shared/desktop';
 import { validateArtifact } from "./artifacts";
-import { importKnowledge, importCodeFiles, readSource } from './knowledge';
+import { ProjectEdit } from './project-edit';
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { importKnowledge, importCodeFiles } from './knowledge';
 import { ProjectAccess } from './project-tree';
 import { validateClipboardText } from "./clipboard";
 import { basename, join, resolve } from "node:path";
@@ -174,28 +177,53 @@ async function initialize(): Promise<void> {
   handle('knowledge:import', () => withPicker(importKnowledge));
   handle('code:import', () => withPicker(importCodeFiles));
   const project=new ProjectAccess();
+  const edit=new ProjectEdit(project);
+  const recentPath=join(app.getPath('userData'),'recent-folders.json');
+  type Recent={scope:string;id:string;path:string};
+  const recent:Recent[]=await readFile(recentPath,'utf8').then(raw=>{const rows=JSON.parse(raw);return Array.isArray(rows)?rows.filter(r=>typeof r?.path==='string'&&typeof r.id==='string').slice(0,40):[]}).catch(()=>[]);
+  handle('code:recent',scope=>recent.filter(r=>r.scope===scope).map(r=>({id:r.id,name:basename(r.path)})));
+  const confirmProject=async(win:BrowserWindow,detail:string)=>(await dialog.showMessageBox(win,{type:'warning',title:'LeenFlow',message:'确认项目操作 / Confirm project operation',detail,buttons:['取消 / Cancel','允许 / Allow'],defaultId:0,cancelId:0})).response===1;
   let scan:AbortController|undefined;
-  handle('code:folder',()=>withPicker(async win=>{
+  handle('code:folder',(scope='',recentId?:string)=>withPicker(async win=>{
+    if(typeof scope!=='string'||scope.length>256)throw Error('项目范围无效。');
     const controller=scan=new AbortController();
     try {
-      const selected=await dialog.showOpenDialog(win,{properties:['openDirectory']});
+      const previous=recent.find(r=>r.id===recentId&&r.scope===scope);
+      const selected=await dialog.showOpenDialog(win,{properties:['openDirectory'],defaultPath:previous?.path});
       if(selected.canceled || !selected.filePaths.length || controller.signal.aborted)return null;
-      return await project.list(selected.filePaths[0],controller.signal);
+      const tree=await project.list(selected.filePaths[0],controller.signal);
+      edit.reset();const path=project.directory(tree.id);
+      recent.splice(0,recent.length,{scope,id:randomUUID(),path},...recent.filter(r=>r.path!==path||r.scope!==scope).slice(0,39));
+      await writeFile(recentPath,JSON.stringify(recent),{mode:0o600}).catch(()=>{});
+      return tree;
     }catch{
       if(controller.signal.aborted)return null;
       throw Error('无法打开项目目录，请重新选择。');
     }finally{scan=undefined;}
   }));
-  handle('code:cancel-scan',()=>scan?.abort());
+  handle('code:cancel-scan',()=>{scan?.abort();edit.cancel()});
   handle('code:close',tree=>project.close(id(tree)));
   handle('code:open',async(tree,file)=>{
-    try{
-      const selection=await project.resolve(id(tree),id(file));
-      const source=await readSource(selection.path,selection.group);
-      await project.resolve(tree,file);
-      return {...source,entryId:file};
-    }catch{throw Error('文件不可用，请检查文件类型、大小或重新打开目录。');}
+    try{return (await edit.read(id(tree),id(file))).file}
+    catch{throw Error('请选择 2 MB 以内的常规 UTF-8 源文件，或刷新目录。')}
   });
+  const refresh=async(tree:string)=>{
+    const next=await project.list(project.directory(tree),new AbortController().signal);
+    edit.reset();return next;
+  };
+  handle('code:refresh',tree=>withPicker(()=>refresh(id(tree))));
+  handle('code:access',(tree,kind)=>withPicker(async win=>{
+    const label=kind==='save'?'允许手动保存已打开的项目文件 / Save opened project files':kind==='auto'?'允许自动写入已打开的项目文件 / Auto-save opened files':kind==='search'?'读取目录内支持的源文件以本地搜索 / Search supported source files':'';
+    if(!label||!await confirmProject(win,`${label}\n${project.directory(id(tree))}\n仅限本次目录会话 / This folder session only`))return false;
+    edit.grant(tree,kind);return true;
+  }));
+  handle('code:log',tree=>edit.history(id(tree)));
+  handle('code:search',(tree,query)=>edit.find(id(tree),query));
+  handle('code:save',(tree,file,revision,body,auto)=>edit.save(id(tree),id(file),revision,body,auto));
+  handle('code:change',(tree,change)=>withPicker(async win=>{
+    if(!await edit.change(id(tree),change,d=>confirmProject(win,d),p=>shell.trashItem(p)))return null;
+    return refresh(tree);
+  }));
   handle('usage:invoice',(task,step,index,amount)=>store.setInvoice(id(task),id(step),index,amount));
   handle('task:file',input=>engine!.askFile(input));
   handle('task:compare', input => engine!.compare(input));

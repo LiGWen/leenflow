@@ -299,7 +299,36 @@ export function CodeWorkspace(props: Props) {
   const [question, setQuestion] = useState("");
   const [saved, setSaved] = useState(false);
   const [enhanced, setEnhanced] = useState(false);
+  const [tree, projectTree] = useState<import('../shared/knowledge').ProjectTree>();
+  const [auto,automatic]=useState(false);
+  const [split,side]=useState('');
+  const [external,conflict]=useState(false);
+  const writable=useRef('');
+  const panel=useRef<HTMLDivElement>(null);
+  const saving=useRef(false);
+  const L=(cn:string,en:string)=>locale.startsWith('zh')?cn:en;
+  const projectDirty=files.some(f=>f.treeId && f.edited!==f.text);
   const dirty = files.some(unsaved);
+  function switchTree(next?:typeof tree){
+    if(currentFiles.current.some(f=>f.treeId&&f.edited!==f.text)){
+      onError(L('未保存文件保留为独立标签，请另存。','Unsaved tabs retained for Save As.'));
+    }
+    setFiles(list=>list.filter(f=>!f.treeId||f.edited!==f.text).map(f=>f.treeId?{...f,treeId:undefined,entryId:undefined,relative:undefined}:f));
+    select(0);projectTree(next);automatic(false);side('');writable.current='';
+  }
+  function stageMatches(incoming:CodeFile[],query:string,value:string){
+    const list=files.slice();
+    for(const match of incoming){
+      const i=list.findIndex(f=>f.entryId===match.entryId);
+      if(i>=0&&list[i].text!==list[i].edited)throw Error('请先保存项目文件。');
+      const count=match.text.split(query).length-1;
+      if(match.text.length+count*(value.length-query.length)>2000000)throw Error('替换内容过长。');
+      const edited=match.text.replaceAll(query,()=>value);
+      list[i<0?list.length:i]={...match,edited,snapshot:match.text};
+    }
+    if(list.length>20)throw Error(s('errorFile'));
+    automatic(false);setFiles(list);select(list.findIndex(f=>f.entryId===incoming[0].entryId));setReview(true);
+  }
   useEffect(() => {
     props.onDirtyChange(dirty);
   }, [dirty, props.onDirtyChange]);
@@ -357,7 +386,7 @@ export function CodeWorkspace(props: Props) {
   }
   function edit(text: string, checkpoint = false) {
     reset();
-    if (text.length > 160000) {
+    if (text.length > (file.treeId ? 2000000 : 160000)) {
       onError(s("errorFile"));
       return;
     }
@@ -408,18 +437,58 @@ export function CodeWorkspace(props: Props) {
       setBusy(false);
     }
   }
+  async function commitFiles(all=false,background=false){
+    if(!api||!tree||saving.current||busy)return;
+    const targets=(all?files:[file]).filter(f=>f?.treeId===tree.id&&f.edited!==f.text);
+    if(!targets.length)return;
+    saving.current=true;if(!background)setBusy(true);
+    try{
+      if(!background&&writable.current!==tree.id){
+        if(!await api.projectAccess(tree.id,'save'))return;
+        writable.current=tree.id;
+      }
+      for(const f of targets){
+        const revision=await api.projectSave(tree.id,f.entryId!,f.revision!,f.edited,background);
+        setFiles(list=>list.map(row=>row.entryId!==f.entryId?row:{...row,text:f.edited,revision,exported:undefined,snapshot:f.text}));
+      }
+      if(!background){props.onNotice(t('saved'));reset()}
+    }catch(e){automatic(false);onError(e)}finally{saving.current=false;if(!background)setBusy(false)}
+  }
+  useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      if(!panel.current?.getClientRects().length||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='s')return;
+      e.preventDefault();e.stopPropagation();
+      if(file?.treeId||e.shiftKey)void commitFiles(e.shiftKey);else if(changed)setReview(true);
+    };
+    window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);
+  });
+  useEffect(()=>{
+    if(!auto||!projectDirty||busy)return;
+    const timer=setTimeout(()=>void commitFiles(true,true),1400);return()=>clearTimeout(timer);
+  },[files,auto,busy,projectDirty]);
+  useEffect(()=>{
+    conflict(false);if(!file?.treeId||!api)return;
+    let active=true;
+    const check=()=>{if(!panel.current?.getClientRects().length||saving.current)return;
+      void api.openProjectFile(file.treeId!,file.entryId!).then(f=>{if(active)conflict(f.revision!==file.revision)}).catch(()=>{if(active)conflict(true)});
+    };
+    const timer=setInterval(check,5000);window.addEventListener('focus',check);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',check)};
+  },[file?.entryId,file?.revision]);
+  const secondary=files.find(f=>f.entryId===split&&f!==file);
   return (
-    <div className="page-content files-page code-page">
+    <div className="page-content files-page code-page" ref={panel}>
       <PageHead
         locale={locale}
         code
-        info={`UTF-8 · ≤ 160 KB  /  ${files.length} / 20`}
+        info={`UTF-8 · ${tree?'2 MB':'160 KB'}  /  ${files.length} / 20`}
         onImport={load}
         disabled={busy || files.length >= 20}
       />
       <div className="code-layout">
         <aside>
           <ProjectBrowser
+            tree={tree} setTree={switchTree} dirty={projectDirty} scope={JSON.stringify([props.workspaceId,props.projectId])} onMatches={stageMatches}
             locale={locale}
             disabled={busy}
             files={files}
@@ -509,6 +578,19 @@ export function CodeWorkspace(props: Props) {
                 <Trash2 size={16} />
               </button>
             </div>
+            {file.treeId && tree && api && <>
+              <div className="flow-actions project-savebar">
+                <button className="primary" data-save-source disabled={!changed||busy||external} onClick={()=>void commitFiles()}>{t('save')} · Ctrl+S</button>
+                <button disabled={!projectDirty||busy} onClick={()=>void commitFiles(true)}>{L('全部保存','Save all')}</button>
+                <label><input type="checkbox" disabled={busy} checked={auto} onChange={async e=>{if(!e.target.checked){automatic(false);return}try{if(await api.projectAccess(tree.id,'auto'))automatic(true)}catch(e){onError(e)}}}/>{L('自动保存','Auto-save')}</label>
+                <button disabled={busy} onClick={async()=>{try{if(changed&&!window.confirm(L('丢弃编辑并重新载入？','Discard changes and reload?')))return;const source=await api.openProjectFile(tree.id,file.entryId!);revise({...source,edited:source.text,snapshot:file.edited});reset();conflict(false)}catch(e){onError(e)}}}>{L('重新载入','Reload')}</button>
+                <button disabled={busy} onClick={()=>{try{const value=/\.json$/i.test(file.name)?JSON.stringify(JSON.parse(file.edited),null,2).replace(/\n/g,file.text.includes('\r\n')?'\r\n':'\n'):file.edited.replace(/[ \t]+(?=\r?$)/gm,'');edit(value,true)}catch(e){onError(e)}}}>{/\.json$/i.test(file.name)?L('格式化 JSON','Format JSON'):L('清理行尾空格','Trim trailing spaces')}</button>
+                <select value={split} aria-label={L('分屏','Split')} onChange={e=>side(e.target.value)}><option value="">{L('右侧对照','Split view')}</option>{files.filter(f=>f!==file&&f.entryId).map(f=><option key={f.entryId} value={f.entryId}>{f.relative}</option>)}</select>
+              </div>
+              {external&&<p role="alert">{L('磁盘文件已变化或不可用。请先另存修改，再重新载入。','File changed or unavailable. Save a copy and reload.')}</p>}
+              <small>{file.relative} · {new TextEncoder().encode(file.edited).length} B</small>
+            </>}
+            <div className={secondary?'editor-pair':''}>
             {enhanced ? (
               <Suspense fallback={<p>{t("loading")}</p>}>
                 <Editor
@@ -525,7 +607,7 @@ export function CodeWorkspace(props: Props) {
                 aria-label={file.name}
                 spellCheck={false}
                 disabled={busy}
-                maxLength={160000}
+                maxLength={file.treeId ? 2000000 : 160000}
                 value={file.edited}
                 onChange={(e) =>
                   edit(
@@ -536,6 +618,8 @@ export function CodeWorkspace(props: Props) {
                 }
               />
             )}
+            {secondary && <textarea className="source-editor" aria-label={secondary.relative} readOnly value={secondary.edited}/>}
+            </div>
             <div className="studio-row">
               <button
                 disabled={!changed || busy}

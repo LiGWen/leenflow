@@ -16,20 +16,19 @@ const ignored = new Set([
   "venv",
   "out",
 ]);
-const sources = new Set(
-  "ts tsx js jsx mjs cjs vue html css scss py java kt go rs cpp h c cs php rb swift sql md txt json xml yaml yml liquid".split(
-    " ",
-  ),
-);
+import {codeExtensions, sourceLimit} from '../shared/knowledge';
+const sources = new Set(codeExtensions);
+export function safePart(name:string) {
+  return !!name && name.length<=180 && !name.startsWith('.') && !/[. ]$|[<>:"|?*\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(name) &&
+    !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(name) && !ignored.has(name.toLowerCase());
+}
 export function sourceName(name: string) {
   return (
-    name.length <= 180 &&
-    !name.startsWith(".") &&
-    !/[\\/\x00-\x1f]/.test(name) &&
+    safePart(name) &&
     !/(?:^|[._-])(?:credentials?|secrets?|id_rsa|private_key|service[-_]account|env)(?:[._-]|$)/i.test(
       name,
     ) &&
-    sources.has(extname(name).slice(1).toLowerCase())
+    (sources.has(extname(name).slice(1).toLowerCase()) || /^(Makefile|Dockerfile|Jenkinsfile|Gemfile|Procfile)$/i.test(name))
   );
 }
 
@@ -41,17 +40,23 @@ export class ProjectAccess {
     root: string;
     entries: Map<string, string[]>;
   };
+  directory(treeId:string) {
+    if (!this.current || this.current.id !== treeId) throw Error('项目已关闭，请重新打开。');
+    return this.current.root;
+  }
+  private generation = 0;
   close(id?: string) {
-    if (!id || this.current?.id === id) this.current = undefined;
+    if (!id || this.current?.id === id) { this.current = undefined; this.generation++; }
   }
   async list(folder: string, signal: AbortSignal): Promise<ProjectTree> {
+    const generation=++this.generation;
     if (dirname(folder) === folder || !(await lstat(folder)).isDirectory())
       throw Error("Invalid folder");
     const root = await realpath(folder);
     const tree: ProjectTree = {
       id: randomUUID(),
       name: basename(root),
-      files: [],
+      files: [], directories: [],
       limited: false,
     };
     const entries = new Map<string, string[]>();
@@ -72,15 +77,10 @@ export class ProjectAccess {
           break;
         }
         const name = item.name;
-        if (
-          name.startsWith(".") ||
-          item.isSymbolicLink() ||
-          /[\\/\x00-\x1f]/.test(name)
-        )
-          continue;
+        if (!safePart(name) || item.isSymbolicLink()) continue;
         const parts = [...parent, name];
-        if (item.isDirectory() && !ignored.has(name.toLowerCase())) {
-          if (parts.length <= 16) pending.push(parts);
+        if (item.isDirectory()) {
+          if (parts.length <= 24) {tree.directories!.push(parts.join('/'));pending.push(parts);}
           else tree.limited = true;
         } else if (item.isFile() && sourceName(name)) {
           const id = randomUUID();
@@ -93,8 +93,13 @@ export class ProjectAccess {
     tree.files.sort((a, b) =>
       a.parts.join("/").localeCompare(b.parts.join("/")),
     );
+    if(generation!==this.generation) throw Error('目录已失效');
     this.current = { id: tree.id, root, entries };
     return tree;
+  }
+  entries(tree:string){
+    this.directory(tree);
+    return this.current!.entries.entries();
   }
   async resolve(treeId: string, id: string) {
     const grant = this.current;
@@ -106,7 +111,7 @@ export class ProjectAccess {
     if (
       !stat.isFile() ||
       stat.nlink !== 1 ||
-      stat.size > 160000 ||
+      stat.size > sourceLimit ||
       (await realpath(path)) !== path ||
       grant !== this.current
     )

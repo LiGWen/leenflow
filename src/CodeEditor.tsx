@@ -57,7 +57,7 @@ export default function CodeEditor(props: Props) {
     const listener = editor.onDidChangeModelContent(() => {
       const text = editor.getValue();
       if (text === latest.current.value) return;
-      if (text.length > 160000) {
+      if (text.length > 2000000) {
         editor.setValue(latest.current.value);
         return;
       }

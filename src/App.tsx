@@ -247,7 +247,7 @@ export default function App() {
   function canSwitch(nextWorkspace: string, nextProject: string) {
     const changesWorkspace = nextWorkspace !== workspace;
     const changesScope = changesWorkspace || (nextProject === '*' ? '' : nextProject) !== (project === '*' ? '' : project);
-    return !(changesWorkspace && codeDirty || changesScope && (docsDirty || flowDirty)) || window.confirm(d('discard'));
+    return !(changesScope && (codeDirty || docsDirty || flowDirty)) || window.confirm(d('discard'));
   }
   const t = (key: MessageKey) => translate(locale, key);
   const handleError = (e: unknown) => setError(safeError(e));
@@ -1346,7 +1346,7 @@ export default function App() {
               <div hidden={page!=='compare'}><ComparePage key={scopeKey} {...studio}/></div>
               <div hidden={page!=='flow'}><WorkflowPage key={scopeKey} {...studio} onDirtyChange={setFlowDirty}/></div>
               <div hidden={page!=='knowledge'}><KnowledgePage key={scopeKey} {...studio} onDirtyChange={setDocsDirty} onDraft={onDraft}/></div>
-              <div hidden={page!=='code'}><CodeWorkspace key={workspace} {...studio} onDirtyChange={setCodeDirty} onDraft={onDraft}/></div>
+              <div hidden={page!=='code'}><CodeWorkspace key={JSON.stringify([workspace,project==='*'?'':project])} {...studio} onDirtyChange={setCodeDirty} onDraft={onDraft}/></div>
               {page==='usage'&&<UsagePage routing={<RoutingPanel key={scopeKey} studio={studio} policy={state.settings.policy} save={policy=>settings({policy})}/>} tasks={scoped} locale={locale} onChanged={refresh} onError={handleError}/>}
             </div>
             {page === "plugins" && (
