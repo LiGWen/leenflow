@@ -9,7 +9,7 @@ const { version } = JSON.parse(
 );
 const executablePath = join(
   process.cwd(),
-  "release",
+  process.env.LEENFLOW_TEST_OUTPUT ?? "release",
   "win-unpacked",
   "LeenFlow.exe",
 );
@@ -39,7 +39,7 @@ try {
   await window.getByRole("button", { name: "开始发现", exact: true }).click();
   await window.getByText("Ollama", { exact: true }).waitFor();
   const installer = await stat(
-    join(process.cwd(), "release", `LeenFlow-${version}-x64-setup.exe`),
+    join(process.cwd(), process.env.LEENFLOW_TEST_OUTPUT ?? "release", `LeenFlow-${version}-x64-setup.exe`),
   );
   assert.ok(installer.size > 10_000_000);
   console.log(

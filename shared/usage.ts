@@ -15,6 +15,7 @@ export interface Charge {
   amount: number;
 }
 export interface Meter {
+  periodId?: string;
   input?: number;
   output?: number;
   total?: number;
@@ -78,8 +79,11 @@ export async function measure<T>(
   step: TaskStep,
   emit: (text: string) => void,
   request: (onChunk: (text: string) => void, meter: Meter) => Promise<T>,
+  reserve?: (meter: Meter) => () => void,
 ) {
   const m: Meter = { startedAt: new Date().toISOString() };
+  // A rejected reservation is not a model request or a failed benchmark.
+  const settle = reserve?.(m);
   (step.requests ??= []).push(m);
   const start = performance.now();
   try {
@@ -89,6 +93,7 @@ export async function measure<T>(
     }, m);
   } finally {
     m.durationMs = Math.round(performance.now() - start);
+    settle?.();
   }
 }
 export interface RequestRow {

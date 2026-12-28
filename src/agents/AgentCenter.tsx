@@ -53,6 +53,7 @@ export function AgentCenter(props: StudioProps) {
   const [checked, check] = useState<string[]>([]);
   const [teamGoal, setTeamGoal] = useState("");
   const [teamAuto, setTeamAuto] = useState(false);
+  const [adaptive, setAdaptive] = useState(false);
   const [busy, lock] = useState(false);
   const [auto, runAuto] = useState(false);
   const [library] = useState(
@@ -76,6 +77,16 @@ export function AgentCenter(props: StudioProps) {
       onError(e);
       return false;
     }
+  }
+  async function savePerson(next:Directory, person:Persona, remove=false){
+    if(busy || !window.leenflow) return;
+    lock(true);
+    try {
+      if(!validDirectory(next)||JSON.stringify(next).length>500000)throw Error('80 / 30 / 200');
+      const {id,local,model,plugins}=person;
+      await window.leenflow.setAgentRule({workspaceId,projectId},id,remove?null:{id,local,model,plugins});
+      if(save(next)) choose(remove?'lead':id);
+    } catch(e){onError(e);} finally {lock(false);}
   }
   function choose(id: string) {
     pick(id);
@@ -112,7 +123,7 @@ export function AgentCenter(props: StudioProps) {
     if (!api || busy) return;
     lock(true);
     try {
-      const task = await api.createTask({
+      const task = await api.createAgentTask(current.id, {
         workspaceId,
         projectId,
         locale,
@@ -121,7 +132,7 @@ export function AgentCenter(props: StudioProps) {
         mode: auto && !confirmRequired ? "auto" : "confirm",
         localOnly: local,
         pluginIds: selected.map((p) => p.id),
-      });
+      }, context.length > 0);
       check([]);
       await api.startTask(task.id);
       props.onOpen(task);
@@ -244,18 +255,11 @@ export function AgentCenter(props: StudioProps) {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (
-                      draft.name.trim() &&
-                      draft.role.trim() &&
-                      save({
+                    if (draft.name.trim() && draft.role.trim())
+                      void savePerson({
                         ...d,
-                        people: [
-                          draft,
-                          ...d.people.filter((p) => p.id !== draft.id),
-                        ],
-                      })
-                    )
-                      choose(draft.id);
+                        people: [draft,...d.people.filter((p) => p.id !== draft.id)],
+                      }, draft);
                   }}
                 >
                   <div className="flow-fields">
@@ -369,19 +373,9 @@ export function AgentCenter(props: StudioProps) {
                             const preset = base.some(
                               (p) => p.id === current.id,
                             );
-                            if (
-                              save(
-                                preset
-                                  ? {
-                                      ...d,
-                                      people: d.people.filter(
-                                        (p) => p.id !== current.id,
-                                      ),
-                                    }
-                                  : removePerson(d, current.id),
-                              )
-                            )
-                              choose("lead");
+                            void savePerson(preset ? {
+                              ...d,people:d.people.filter(p=>p.id!==current.id),
+                            } : removePerson(d,current.id),current,true);
                           }}
                         >
                           {base.some((p) => p.id === current.id)
@@ -605,6 +599,7 @@ export function AgentCenter(props: StudioProps) {
           {!!d.teams.length && (
             <>
               <p>{a("teamHint")}</p>
+              <label><input type="checkbox" data-adaptive checked={adaptive} onChange={e=>setAdaptive(e.target.checked)}/>{a('adaptive')}</label>
               <textarea
                 data-team-goal
                 rows={3}
@@ -649,6 +644,7 @@ export function AgentCenter(props: StudioProps) {
                       projectId,
                       locale,
                       prompt: teamGoal,
+                      adaptive,
                       mode: teamAuto ? "auto" : "confirm",
                       preferredProviderId: "",
                       localOnly: props.localOnly,

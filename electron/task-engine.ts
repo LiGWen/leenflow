@@ -1,5 +1,5 @@
 import { teamPlan, runTeam, recoverTeam } from './team';
-import {checkBudget, samples} from '../shared/routing';
+import {checkBudget, samples, stats} from '../shared/routing';
 import { measure } from '../shared/usage';
 import { randomUUID } from "node:crypto";
 import type { AgentTask, TaskInput, Locale } from "../shared/types";
@@ -63,6 +63,10 @@ export function conversationContext(task: AgentTask): ChatMessage[] {
   return pairs.flat();
 }
 
+function scopeOf(task: AgentTask) {
+  if(!task.workspaceId) throw Error('工作空间不存在。');
+  return {workspaceId:task.workspaceId,projectId:task.projectId};
+}
 export class TaskEngine {
   private running = new Map<string, AbortController>();
   private buffers = new Map<string, AgentTask>();
@@ -106,22 +110,54 @@ export class TaskEngine {
   private guard(task:AgentTask,provider:import('../shared/types').Provider){
     if(task.policy) checkBudget(task,provider,task.policy.limit?samples(this.store.tasks(),task):[]);
   }
+  private period(task:AgentTask,provider:import('../shared/types').Provider,meter:import('../shared/usage').Meter) {
+    const p=this.store.settings().policy;
+    if(!p?.daily&&!p?.monthly)return ()=>{};
+    const estimate=stats(provider,samples(this.store.tasks(),task),p.currency).cost;
+    return this.store.reserveRequest(meter,estimate);
+  }
   recover(source:string,from:string,feedback:string){
     this.ensureCapacity();
     if(this.running.has(source))throw Error('请先等待当前任务结束。');
-    const task=recoverTeam(this.store.task(source),this.store,from,feedback);
+    const sourceTask=this.store.task(source);
+    if(sourceTask.team?.some(member=>this.store.agentRule(scopeOf(sourceTask),member.id)?.local))sourceTask.localOnly=true;
+    const task=recoverTeam(sourceTask,this.store,from,feedback);
     this.publish(task);return task;
   }
   createTeam(input:import('../shared/graph').TeamInput){
     this.ensureCapacity();
-    const task=teamPlan(input,this.store);
+    const scope=this.store.resolveScope(validateTaskInput(input));
+    if(!Array.isArray(input.members)||input.members.length<2||input.members.length>8||input.members.some(m=>!m))throw Error('团队需要 2–8 位成员。');
+    const task=teamPlan({...input,members:input.members.map(m=>{
+      const rule=this.store.agentRule(scope,m.id);
+      if(rule && rule.model!==m.model) throw Error('团队成员模型已更改，请重新保存。');
+      return {...m,local:rule?.local || m.local};
+    })},this.store);
     this.publish(task);
     return task;
   }
-  create(input: TaskInput): AgentTask {
+  setAgentRule(scope:import('../shared/types').AgentProject, id:string, rule:import('../shared/types').AgentRule|null) {
+    this.store.setAgentRule(scope,id,rule);
+    for(const t of this.store.tasks()){
+      if(t.workspaceId!==scope.workspaceId || t.projectId!==(scope.projectId||undefined))continue;
+      if(t.agentScope?.id===id || t.team?.some(m=>m.id===id))this.cancel(t.id);
+    }
+  }
+  createAgent(id:string,raw:TaskInput,attached:boolean) {
+    const input=validateTaskInput(raw);
+    const scope=this.store.resolveScope(input);
+    const rule=this.store.agentRule(scope,id);
+    if(typeof attached!=='boolean'||input.pluginIds?.some(p=>!rule?.plugins.includes(p)))
+      throw Error('请先在智能体中心编辑并保存此角色的插件许可。');
+    if(rule && rule.model!==input.preferredProviderId)throw Error('角色模型设置已更改，请重新保存。');
+    return this.create({...input,localOnly:input.localOnly||!!rule?.local||this.store.settings().localOnly,
+      mode:attached||input.pluginIds?.length?'confirm':input.mode}, {id,revision:rule?.revision??''});
+  }
+  create(input: TaskInput, agentScope?: AgentTask['agentScope']): AgentTask {
     this.ensureCapacity();
     const task = this.plan(input);
     Object.assign(task, this.store.resolveScope(input), {
+      agentScope,
       locale: input.locale ?? this.store.settings().locale,
       turns: [],
       plugins: this.pluginSnapshot(input),
@@ -190,6 +226,12 @@ export class TaskEngine {
     if (retainedSize > 2_000_000)
       throw new Error("对话内容已超过 200 万字符，请新建对话。");
     const input = validateTaskInput(raw);
+    if(previous.agentScope){
+      const rule=this.store.agentRule(scopeOf(previous),previous.agentScope.id);
+      if((rule?.revision??'')!==previous.agentScope.revision)throw Error('角色已修改，请从智能体中心重新开始。');
+      if(input.pluginIds?.some(id=>!rule?.plugins.includes(id)))throw Error('所选插件未获此角色许可。');
+      input.mode='confirm';
+    }
     if (
       (input.workspaceId && input.workspaceId !== previous.workspaceId) ||
       (input.projectId && input.projectId !== previous.projectId)
@@ -203,6 +245,7 @@ export class TaskEngine {
     const next = this.plan({ ...input, ...scope, localOnly: previous.localOnly || input.localOnly });
     Object.assign(next, scope, {
       id: previous.id,
+      agentScope: previous.agentScope,
       title: previous.title,
       pinned: previous.pinned,
       createdAt: previous.createdAt,
@@ -295,7 +338,7 @@ export class TaskEngine {
         await runTeam(task,this.store,this.complete,controller,()=>this.publish(task),()=>{
           const now=Date.now();if(now-(this.checkpoint.get(task.id)??0)<120)return;
           this.broadcast(structuredClone(task));this.checkpoint.set(task.id,now);
-        });
+        },(provider,meter)=>this.period(task,provider,meter));
         this.release(task.id,controller);this.publish(task);return;
       }
       for (let index = 0; index < task.steps.length; index++) {
@@ -387,12 +430,13 @@ export class TaskEngine {
                   "模型配置已改变，工具后续结果未发送，请重新创建任务。",
                 );
             },
+            meter=>this.period(task,provider,meter),
           );
         } else {
           this.guard(task,provider);
           await measure(step,onChunk,(emit,meter)=>this.complete(
             provider, key, messages, controller.signal, emit, undefined, meter,
-          ));
+          ),meter=>this.period(task,provider,meter));
         }
         controller.signal.throwIfAborted();
         step.status = "completed";

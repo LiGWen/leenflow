@@ -2,6 +2,12 @@
 
 > 当前版本：0.2.1 开发预览。记录日期：2026-12-28。
 
+## 0.2.1 补充构建 · 2026-12-28
+
+- 基线 `d2f7427`（原 `v0.2.1` 标签不动）。补齐按项目的角色约束、四类基准和批量待审批、专项加权与上下文配置、速度与性价比、独立日/月预算、结果复核、修订节点和选择性恢复。配置与具体限制见 `docs/agents.md`。
+- Windows 本机 `npm test` 22 文件 275 项通过；`npm run test:desktop`（含类型检查、构建）、`npm run dist:win -- --config.directories.output=release/agent-revision`、在 `LEENFLOW_TEST_OUTPUT=release/agent-revision` 下 `npm run test:packaged` 和 `node scripts/smoke-agents.mjs --packaged` 通过。新界面把算术成绩和总成绩同时展示，已将桌面断言分开定位。未签名 Windows x64 补充安装包约 136.5 MiB，独立于原标签包。使用临时配置与模拟请求，未验证付费服务、真实账单和干净系统安装。
+- 公开下载复核：`v0.1.8`、`v0.2.0` 三份安装包各自的 GitHub SHA-256 与校验表相符，且均可匿名读取前 32 字节。`v0.1.9`、`v0.2.1` 的 Apple 芯片机器发生容量不足；是否发布必须再查对应 Release。
+
 ## 0.2.1 执行图、按节点恢复和重规划
 
 - `release-0.2.1` 基于 `f3600e6`。`src/agents/ExecutionGraph.tsx` 展示真实状态与费用，`electron/team.ts` 重建并校验计划。重试仅复用不受影响的成功输出，修订规划仅附带上轮步骤标题及状态。恢复创建单独的逐步批准任务。

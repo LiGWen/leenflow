@@ -95,6 +95,7 @@ export interface Settings {
 }
 
 export interface TaskStep {
+  review?: boolean;
   reused?:boolean;
   agent?:string;
   kind?:'plan'|'work'|'summary';
@@ -117,6 +118,8 @@ export interface TaskStep {
 }
 
 export interface AgentTask {
+  adaptive?: boolean;
+  agentScope?: { id: string; revision: string };
   originId?:string;
   team?:import('./graph').Assignment[];
   policy?: import('./routing').Policy;
@@ -139,6 +142,13 @@ export interface AgentTask {
   error?: string;
 }
 
+export interface AgentRule {
+  id: string;
+  local: boolean;
+  model: string;
+  plugins: string[];
+}
+export type AgentProject = { workspaceId: string; projectId?: string };
 export interface TaskInput {
   pluginIds?: string[];
   workspaceId?: string;
@@ -241,6 +251,8 @@ export interface LeenFlowAPI {
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   discover(): Promise<DiscoveryItem[]>;
   recoverTeam(source:string,from:string,feedback:string):Promise<AgentTask>;
+  setAgentRule(scope: AgentProject, id: string, rule: AgentRule|null): Promise<void>;
+  createAgentTask(id: string, input: TaskInput, attached: boolean): Promise<AgentTask>;
   createTeam(input:import('./graph').TeamInput):Promise<AgentTask>;
   createTask(input: TaskInput): Promise<AgentTask>;
   startTask(id: string): Promise<void>;

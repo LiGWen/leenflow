@@ -61,6 +61,35 @@ function setup(complete: Completion) {
   const engine = new TaskEngine(store, () => {}, complete);
   return { store, engine };
 }
+it('validates bounded corrections and rebuilds only the affected adaptive branch', async()=>{
+  const correction=JSON.stringify([{...second,title:'verify',after:[1,3]}]);
+  const {engine,store}=setup(async(_p,_k,messages,_s,emit)=>{
+    const text=messages[0].content.includes('plan v1')?graph:messages[1].content.includes('review v1')?correction:'done';
+    emit(text); return text;
+  });
+  const t=engine.createTeam({...input,adaptive:true});
+  engine.start(t.id);
+  await vi.waitFor(()=>expect(store.task(t.id).status).toBe('completed'));
+  const steps=store.task(t.id).steps;
+  expect(steps).toHaveLength(7);
+  expect(steps[4].review).toBe(true);
+  expect(steps[5].depends).toEqual([steps[1].id,steps[3].id]);
+  const replay=engine.recover(t.id,steps[5].id,'');
+  expect(replay.steps[4].reused).toBe(true);
+  expect(replay.steps[5].status).toBe('pending');
+  const redo=engine.recover(t.id,steps[1].id,'');
+  expect(redo.steps).toHaveLength(5);
+  expect(redo.steps[4].status).toBe('pending');
+  expect(redo.mode).toBe('confirm');
+});
+it('fails on attempts to add unauthorized operations in a review',async()=>{
+  const {engine,store}=setup(async(_p,_k,messages,_s,emit)=>{
+    const answer=messages[0].content.includes('plan v1')?graph:JSON.stringify([{...first,after:[1],pluginIds:['x'] }]);emit(answer);return answer;
+  });
+  const task=engine.createTeam({...input,adaptive:true});engine.start(task.id);
+  await vi.waitFor(()=>expect(store.task(task.id).status).toBe('failed'));
+  expect(store.task(task.id).steps.at(-1)).toMatchObject({review:true,status:'failed'});
+});
 it("runs independent assignments concurrently, then review and final merge", async () => {
   let active = 0,
     peak = 0;

@@ -23,6 +23,8 @@ const service = createServer((req, res) => {
           },
           { member: 1, title: "Review", instruction: "check", after: [1, 2] },
         ])
+      : body.includes("LeenFlow review v1")
+        ? JSON.stringify([{member:2,title:'Correct',instruction:'check contradictions',after:[1,3]}])
       : body.includes("LeenFlow benchmark 1")
         ? "43"
         : "agent-result";
@@ -40,7 +42,7 @@ try {
       ? {
           executablePath: join(
             process.cwd(),
-            "release",
+            process.env.LEENFLOW_TEST_OUTPUT ?? "release",
             "win-unpacked",
             "LeenFlow.exe",
           ),
@@ -85,6 +87,9 @@ try {
   await page.reload();
   await open();
   await center.locator("[data-person=writer]").click();
+  await button('编辑').click();
+  await center.locator('form button.primary').click();
+  await center.locator('[data-goal]').waitFor();
   await center.locator("[data-goal]").fill("写一个小故事");
   await center.locator("select").selectOption("auto");
   assert.equal(await center.locator("input:checked").count(), 0);
@@ -133,7 +138,8 @@ try {
       (await window.leenflow.getState()).tasks[0]?.status === "completed",
   );
   await page.locator("[data-page=usage]").click();
-  await page.locator(".routing-panel").getByText(/1\/1/).waitFor();
+  await page.locator('.routing-panel').getByText(/测试答对 \/ 总数 1\/1/).waitFor();
+  await page.locator('.routing-panel').getByText(/算术 1\/1/).waitFor();
   assert.equal(requests.length, 2);
   assert.doesNotMatch(JSON.stringify(requests[1]), /我喜欢短文/);
   await open();
@@ -204,6 +210,37 @@ try {
     const api = window.leenflow;
     await api.cancelTask((await api.getState()).tasks[0].id);
   });
+  await open();
+  await tab('teams');
+  await center.locator('[data-team-goal]').fill('Revise a brief');
+  await center.locator('[data-adaptive]').check();
+  await center.locator('[data-team-mode]').selectOption('auto');
+  await center.locator('[data-collaborate]').click();
+  await page.waitForFunction(async()=>{
+    const task=(await window.leenflow.getState()).tasks[0];
+    return task?.adaptive && task.status==='completed';
+  });
+  const states=await page.evaluate(async()=> (await window.leenflow.getState()).tasks[0].steps.map(s=>[s.kind,s.status,!!s.review,s.requests?.length]));
+  assert.equal(requests.length,18,JSON.stringify(states));
+  await page.locator('.team-graph [data-node="6"]').waitFor();
+  assert.equal(await page.locator('.team-graph [data-node]').count(),7);
+  assert.equal(JSON.parse(requests[16].messages.at(-1).content).references.length,2);
+  assert.equal(JSON.parse(requests[17].messages.at(-1).content).references.length,4);
+  await page.locator('[data-page=usage]').click();
+  await page.locator('[data-period=daily]').fill('1.5');
+  await page.locator('[data-period=monthly]').fill('10');
+  await page.locator('.routing-panel form button').click();
+  await page.waitForFunction(async()=> (await window.leenflow.getState()).settings.policy?.monthly===10);
+  await page.locator('[data-probe]').selectOption('coding');
+  await page.locator('[data-pick-model]').check();
+  await page.locator('[data-batch]').click();
+  await page.waitForFunction(async()=> (await window.leenflow.getState()).tasks[0]?.status==='awaiting-approval');
+  assert.equal(requests.length,18);
+  await approve();
+  await page.waitForFunction(async()=> (await window.leenflow.getState()).tasks[0]?.status==='completed');
+  assert.equal(requests.length,19);
+  assert.match(JSON.stringify(requests.at(-1)),/LeenFlow programming/);
+  console.log('PASS: adaptive review, scoped corrections, period limits and approved benchmark queue');
   console.log(
     "PASS: execution graph, branch replay, approved replan and cancel",
   );

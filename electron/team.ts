@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   members,
   parseGraph,
+  readRevision,
   instruction,
   type Assignment,
   type TeamInput,
@@ -41,6 +42,7 @@ function node(
 export function teamPlan(input: TeamInput, store: AppStore): AgentTask {
   const clean = validateTaskInput(input);
   if (clean.pluginIds?.length) throw Error("团队任务不能携带插件。");
+  if (input.adaptive!==undefined && typeof input.adaptive!=='boolean')throw Error('团队复核设置无效。');
   const roster = members(input.members);
   const scope = store.resolveScope(clean);
   const providers = store.providers();
@@ -58,6 +60,7 @@ export function teamPlan(input: TeamInput, store: AppStore): AgentTask {
       localOnly,
       policy,
       history,
+      `${m.role}\n${clean.prompt}`,
     );
     if (m.model && provider.id !== m.model)
       throw Error("成员指定的模型不可用，请检查仅本机限制。");
@@ -73,6 +76,7 @@ export function teamPlan(input: TeamInput, store: AppStore): AgentTask {
   return {
     ...task,
     ...scope,
+    adaptive: input.adaptive===true,
     locale: clean.locale ?? store.settings().locale,
     team,
     plugins: [],
@@ -97,8 +101,28 @@ function expand(task: AgentTask, step: TaskStep) {
       ),
     );
   }
+  task.steps.push(...nodes);
+  if(task.adaptive){
+    const review=node(team[0],'work','总控复核',`LeenFlow review v1. Compare actual results to the original goal. Replace the default immediate synthesis with up to three targeted corrections only if necessary. Return ONLY [] if no changes, otherwise a JSON array of 1-3 objects {"member":1,"title":"short title","instruction":"specific fix","after":[1]}. Each after must list at least one earlier result number. Original results are numbered 1 to ${nodes.length}, corrections start at ${nodes.length+1}. Use a different reviewer where useful. Do not change permissions. Member numbers: ${JSON.stringify(team.map((m,i)=>[i+1,m.name]))}`,nodes.map(s=>s.id));
+    review.review=true;
+    task.steps.push(review);
+  }else addSummary(task,nodes);
+}
+function revise(task:AgentTask,review:TaskStep){
+  const team=task.team!;
+  const work=task.steps.filter(s=>s.kind==='work'&&!s.review);
+  const corrections=readRevision(review.output,team.length,work.length);
+  for(const n of corrections){
+    const member=team[n.member-1];
+    const step=node(member,'work',n.title,`${member.role}\n${n.instruction}`,n.after.map(j=>work[j-1].id));
+    work.push(step);
+    task.steps.push(step);
+  }
+  addSummary(task,work);
+}
+function addSummary(task:AgentTask,nodes:TaskStep[]){
+  const team=task.team!;
   task.steps.push(
-    ...nodes,
     node(
       team[0],
       "summary",
@@ -144,6 +168,7 @@ export function recoverTeam(
       localOnly: source.localOnly,
       preferredProviderId: "",
       mode: "confirm",
+      adaptive: source.adaptive===true,
       members: source.team.map((m) => ({
         ...m,
         model: store
@@ -176,7 +201,15 @@ export function recoverTeam(
   const plan = next.steps[0];
   plan.output = source.steps[0].output;
   expand(next, plan);
-  if (next.steps.length !== source.steps.length) throw Error("原计划不完整。");
+  const reviewIndex=next.steps.findIndex(s=>s.review);
+  if(reviewIndex!==-1 && index>reviewIndex){
+    const review=source.steps[reviewIndex];
+    if(!review?.review||review.status!=='completed')throw Error('原复核结果不可用。');
+    revise(next,review);
+  }
+  // Changing a pre-review result invalidates the prior review and all generated corrections.
+  if(!next.steps[index]||next.steps.length>source.steps.length||
+    (next.steps.length!==source.steps.length && index>reviewIndex))throw Error('原计划不完整。');
   const redo = new Set([next.steps[index].id]);
   for (const [i, s] of next.steps.entries()) {
     const old = source.steps[i];
@@ -213,6 +246,7 @@ export async function runTeam(
   controller: AbortController,
   publish: () => void,
   stream: () => void,
+  reserve: (provider:Assignment['provider'],meter:import('../shared/usage').Meter)=>()=>void,
 ) {
   const signal = controller.signal;
   const history = samples(store.tasks(), task);
@@ -275,10 +309,12 @@ export async function runTeam(
           undefined,
           meter,
         ),
+      meter=>reserve(provider,meter),
     );
     signal.throwIfAborted();
     if (!step.output.trim()) throw Error("成员未返回结果。");
     if (step.kind === "plan") expand(task, step);
+    else if (step.review) revise(task,step);
     step.status = "completed";
     step.completedAt = new Date().toISOString();
     publish();
@@ -299,7 +335,8 @@ export async function runTeam(
     );
     if (!ready.length) throw Error("任务依赖未满足。");
     const width =
-      task.mode === "confirm" || task.policy?.limit || task.policy?.calls
+      task.mode === "confirm" || task.policy?.limit || task.policy?.calls ||
+      store.settings().policy?.daily || store.settings().policy?.monthly
         ? 1
         : 2;
     let failure: Error | undefined;

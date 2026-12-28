@@ -7,6 +7,9 @@ export type Policy = {
   currency: Charge["currency"];
   limit: number;
   calls: number;
+  daily?: number;
+  monthly?: number;
+  profiles?: Capability[];
 };
 export const defaultPolicy: Policy = {
   strategy: "balanced",
@@ -14,8 +17,8 @@ export const defaultPolicy: Policy = {
   limit: 0,
   calls: 0,
 };
-export const benchmark =
-  "LeenFlow benchmark 1. Reply with just the sum of 17 and 26 as digits, without punctuation.";
+import { demand, fingerprint, matchProbe, probes, probeKeys, type Capability, validateCapabilities } from './benchmarks';
+export const benchmark = probes.general.prompt;
 export function validatePolicy(p: Policy): Policy {
   if (
     !p ||
@@ -23,10 +26,14 @@ export function validatePolicy(p: Policy): Policy {
     !charge({ currency: p.currency, amount: p.limit }) ||
     !Number.isInteger(p.calls) ||
     p.calls < 0 ||
-    p.calls > 100
+    p.calls > 100 ||
+    [p.daily,p.monthly].some(amount=>amount!==undefined&&!charge({currency:p.currency,amount}))
   )
     throw Error("模型策略或预算无效。");
   return {
+    ...(p.daily!==undefined?{daily:p.daily}:{}),
+    ...(p.monthly!==undefined?{monthly:p.monthly}:{}),
+    ...(p.profiles!==undefined?{profiles:validateCapabilities(p.profiles)}:{}),
     strategy: p.strategy,
     currency: p.currency,
     limit: p.limit,
@@ -58,7 +65,7 @@ export function samples(
             (s) =>
               s.requests?.length && ["completed", "failed"].includes(s.status),
           )
-          .map((step) => ({ step, probe: r.prompt === benchmark })),
+          .map((step) => ({ step, probe: matchProbe(r.prompt) })),
       ),
     )
     .sort((a, b) =>
@@ -76,11 +83,16 @@ export function stats(p: Provider, history: Sample[], currency: string) {
     )
     .slice(0, 30);
   const ok = rows.filter((r) => r.step.status === "completed");
-  const probes = rows.filter((r) => r.probe);
-  const passed = probes.filter(
-    (r) => r.step.status === "completed" && r.step.output.trim() === "43",
-  ).length;
+  const tested = rows.filter(r=>r.probe);
+  const correct=(r:Sample)=>!!r.probe && r.step.status==='completed' && probes[r.probe].pass(r.step.output);
+  const passed = tested.filter(correct).length;
+  const byCategory=probeKeys.map(category=>{
+    const tests=tested.filter(r=>r.probe===category);
+    return {category,passed:tests.filter(correct).length,tests:tests.length};
+  });
   const requests = ok.flatMap((r) => r.step.requests ?? []);
+  const rate=requests.filter(m=>m.output && m.output>1 && m.durationMs!==undefined && m.firstMs!==undefined && m.durationMs>m.firstMs);
+  const throughput=rate.length?1000*rate.reduce((n,m)=>n+m.output!-1,0)/rate.reduce((n,m)=>n+m.durationMs!-m.firstMs!,0):undefined;
   const costs = requests
     .map(bill)
     .filter((c): c is Charge => c?.currency === currency);
@@ -92,7 +104,8 @@ export function stats(p: Provider, history: Sample[], currency: string) {
   return {
     count: rows.length,
     ok: ok.length,
-    tests: probes.length,
+    tests: tested.length,
+    byCategory,throughput,
     passed,
     latency: ms.length
       ? Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)
@@ -108,22 +121,25 @@ export function rank(
   category: Category,
   policy: Policy,
   history: Sample[],
+  prompt = '',
 ) {
+  const {tokens,complex}=demand(prompt);
+  const profile=(p:Provider)=>policy.profiles?.find(x=>x.key===fingerprint(p));
   return providers
+    .filter(p=>!profile(p)?.context || profile(p)!.context>=tokens)
     .map((provider) => {
       const data = stats(provider, history, policy.currency);
       const match = patterns[category].test(
         `${provider.name} ${provider.model}`,
       );
       const reliability = (data.ok + 1) / (data.count + 2);
-      const accuracy = (data.passed + 1) / (data.tests + 2);
-      const speed =
-        data.latency === undefined ? 0 : 1000 / (1000 + data.latency);
-      const cost = data.cost === undefined ? 0 : 1 / (1 + data.cost);
-      const quality =
-        0.4 * reliability + 0.35 * accuracy + 0.25 * Number(match);
+      const skill=data.byCategory.find(s=>s.category===category)!;
+      const accuracy = (data.passed + 2*skill.passed + 1) / (data.tests + 2*skill.tests + 2);
+      const speed = data.latency===undefined ? 0 : 1000/(1000+data.latency);
+      const cost = data.cost === undefined ? 0 : 1 / (1 + data.cost*100);
+      const quality = 0.4 * reliability + 0.4 * accuracy + 0.2 * Number(match);
       const scores = {
-        balanced: quality + 0.2 * speed + 0.15 * cost,
+        balanced: quality + 0.2 * speed + (complex?0.08:0.25) * cost,
         quality,
         fast: speed,
         cheap: cost,
@@ -131,7 +147,7 @@ export function rank(
       };
       const within =
         !policy.limit || data.cost === undefined || data.cost <= policy.limit;
-      const reason = `${policy.strategy} · ${category} · 名称规则${match ? "匹配" : "未匹配"} · 成功 ${data.ok}/${data.count} · 测试 ${data.passed}/${data.tests} · ${data.latency ?? "—"} ms · ${policy.currency} ${data.cost?.toFixed(6) ?? "—"}/次`;
+      const reason = `${policy.strategy} · ${category} · ${complex?'复杂':'常规'} · 专项 ${skill.passed}/${skill.tests} · 名称规则${match ? "匹配" : "未匹配"} · 成功 ${data.ok}/${data.count} · 测试 ${data.passed}/${data.tests} · ${data.latency ?? "—"} ms · ${policy.currency} ${data.cost?.toFixed(6) ?? "—"}/次`;
       return {
         provider,
         reason,

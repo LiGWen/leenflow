@@ -11,6 +11,8 @@ function layout(task: AgentTask) {
     const parents = (step.depends ?? [])
       .map((id) => task.steps.findIndex((s) => s.id === id))
       .filter((n) => n >= 0 && n < i);
+    const review=task.steps.findIndex(s=>s.review);
+    if(review>=0 && i>review)parents.push(review);
     if (i && !parents.length) parents.push(0);
     const depth = i ? 1 + Math.max(...parents.map((j) => nodes[j].depth)) : 0;
     (columns[depth] ??= []).push(i);

@@ -363,6 +363,8 @@ async function initialize(): Promise<void> {
   });
   handle('task:recover',(source,from,feedback)=>engine!.recover(id(source),from===''?'':id(from),feedback));
   handle('task:team',input=>engine!.createTeam(input));
+  handle('agent:rule',(scope, agent, rule)=>engine!.setAgentRule(scope,id(agent),rule));
+  handle('task:agent',(agent,input,attached)=>engine!.createAgent(id(agent),input,attached));
   handle("task:create", (input) => engine!.create(input));
   handle("task:continue", (value, input) => engine!.continue(id(value), input));
   handle("task:start", (value) => engine!.start(id(value)));

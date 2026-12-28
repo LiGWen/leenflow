@@ -62,6 +62,7 @@ export class PluginTaskRunner {
     onChunk: (text: string) => void,
     publish: () => void,
     validateProvider: () => void = () => undefined,
+    guardPeriod?: (meter: import('../shared/usage').Meter) => () => void,
   ): Promise<void> {
     const snapshots = task.plugins ?? [];
     const available = this.plugins.tools(snapshots, task.localOnly);
@@ -91,8 +92,8 @@ export class PluginTaskRunner {
           ]
         : messages;
       const reply = await measure(step,onChunk,(emit,meter)=>this.complete(
-        provider, key, nextMessages, definitions, exchanges, signal, emit, undefined, meter,
-      ));
+        provider,key,nextMessages,definitions,exchanges,signal,emit,undefined,meter,
+      ),guardPeriod);
       if (!reply.calls.length) return;
       if (reply.text) onChunk("\n\n");
       if (round === 7)

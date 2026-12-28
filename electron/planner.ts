@@ -71,6 +71,7 @@ export function recommendProvider(
   localOnly: boolean,
   policy = defaultPolicy,
   history: Sample[] = [],
+  prompt = '',
 ): { provider: Provider; reason: string } {
   const candidates = providers.filter(
     (p) => p.enabled && (!localOnly || p.local),
@@ -87,7 +88,9 @@ export function recommendProvider(
       provider: preferred,
       reason: "使用你指定的模型；本次优先尊重手动选择。",
     };
-  return rank(candidates, category, policy, history)[0];
+  const best = rank(candidates, category, policy, history, prompt)[0];
+  if(!best) throw Error('已知模型上下文空间不足，请缩短输入或选择其他模型。');
+  return best;
 }
 
 export function createPlan(
@@ -126,6 +129,7 @@ export function createPlan(
       input.localOnly,
       policy,
       history,
+      input.prompt,
     );
     return {
       id: randomUUID(),
@@ -143,7 +147,7 @@ export function createPlan(
   });
   return {
     id: randomUUID(),
-    policy: { ...policy },
+    policy: { strategy:policy.strategy,calls:policy.calls,limit:policy.limit,currency:policy.currency },
     title: input.prompt.slice(0, 36),
     prompt: input.prompt,
     mode: input.mode,

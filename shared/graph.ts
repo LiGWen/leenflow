@@ -6,7 +6,22 @@ export type Member = {
   model: string;
   local: boolean;
 };
-export type TeamInput = TaskInput & { members: Member[] };
+export type TeamInput = TaskInput & { members: Member[]; adaptive?: boolean };
+// At most one extra pass; reviewer may keep, remove or replace proposed
+// follow-ups. Only earlier results can be referenced; model cannot add tools.
+export function readRevision(raw:string, size:number, originals:number):Node[]{
+  const fail=()=>Error('复核格式无效，请检查后重新规划。');
+  if(raw.length>12000)throw fail();
+  let rows:Node[];
+  try{rows=JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));}catch{throw fail();}
+  if(!Array.isArray(rows)||rows.length>3)throw fail();
+  return rows.map((n,i)=>{
+    if(!n||Object.keys(n).some(k=>!['member','title','instruction','after'].includes(k)) ||
+      !Number.isInteger(n.member)||n.member<1||n.member>size||!Array.isArray(n.after)||!n.after.length||
+      n.after.length>originals+i||new Set(n.after).size!==n.after.length||n.after.some(j=>!Number.isInteger(j)||j<1||j>originals+i))throw fail();
+    return {member:n.member,title:text(n.title,80),instruction:text(n.instruction,1200),after:[...n.after]};
+  });
+}
 export type Assignment = Member & { provider: Provider; reason: string };
 export type Node = {
   member: number;

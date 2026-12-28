@@ -18,7 +18,8 @@ import type {
   PromptTemplate,
   TemplateInput,
 } from "../shared/types";
-import {charge} from '../shared/usage';
+import { readPeriods, reservePeriod, settlePeriod, type PeriodEntry } from './period-budget';
+import {charge, type Meter} from '../shared/usage';
 import { retainTasks } from "../shared/retention";
 import { fields, promptLimit } from "../shared/templates";
 import {
@@ -38,7 +39,9 @@ interface StoreData {
   providers: StoredProvider[];
   settings: Settings;
   tasks: AgentTask[];
+  periods?: PeriodEntry[];
   templates: PromptTemplate[];
+  agentRules?: (import('../shared/types').AgentRule & import('../shared/types').AgentProject & {revision:string})[];
 }
 export interface SecretStorage {
   available(): boolean;
@@ -120,6 +123,7 @@ export class AppStore {
             this.data.projects.length
         )
           throw new Error("工作空间或项目重复或超出限制");
+        this.data.periods = readPeriods(parsed.periods);
         const saved = parsed.templates ?? [];
         if (
           !Array.isArray(saved) ||
@@ -201,6 +205,24 @@ export class AppStore {
       }
     }
   }
+  agentRule(scope: import('../shared/types').AgentProject, id: string) {
+    return this.data.agentRules?.find(r=>r.workspaceId===scope.workspaceId && r.projectId===(scope.projectId || undefined) && r.id===id);
+  }
+  setAgentRule(scope: import('../shared/types').AgentProject, id:string, rule:import('../shared/types').AgentRule|null) {
+    const {workspaceId, projectId}=this.resolveScope({workspaceId:scope.workspaceId,projectId:scope.projectId,prompt:'-',mode:'confirm',localOnly:true,preferredProviderId:''});
+    if(!scope.workspaceId || typeof id!=='string'|| !/^[\w-]{1,100}$/.test(id)) throw Error('角色无效。');
+    const previous=this.data.agentRules;
+    const current=this.agentRule(scope,id);
+    const next=(previous??[]).filter(r=>r!==current);
+    if(rule!==null){
+      const {model,local,plugins}=rule;
+      if(rule.id!==id || typeof local!=='boolean'||typeof model!=='string'||model.length>100||!Array.isArray(plugins)||plugins.length>8||new Set(plugins).size!==plugins.length||plugins.some(x=>typeof x!=='string'|| !/^[\w-]{1,100}$/.test(x))) throw Error('角色权限无效。');
+      if(next.filter(r=>r.workspaceId===workspaceId&&r.projectId===projectId).length>=80)throw Error('角色数量超过上限。');
+      next.push({workspaceId,projectId,id,local,model,plugins:[...plugins],revision:randomUUID()});
+    }
+    this.data.agentRules=next;
+    try{this.persist();}catch(error){this.data.agentRules=previous;throw error;}
+  }
   templates(): PromptTemplate[] {
     return structuredClone(this.data.templates);
   }
@@ -252,6 +274,21 @@ export class AppStore {
       throw new Error("此工作空间中没有该模板。");
     this.replaceTemplates(remaining);
   }
+  reserveRequest(meter:Meter,estimate?:number) {
+    const policy=this.data.settings.policy;
+    if(!policy?.daily&&!policy?.monthly) return ()=>{};
+    const previous=this.data.periods;
+    const rows=readPeriods(previous);
+    const entry=reservePeriod(rows,policy,estimate);
+    this.data.periods=[...rows,entry];
+    try{this.persist();}catch(error){this.data.periods=previous;throw error;}
+    meter.periodId=entry.id;
+    return ()=>{
+      const pending=this.data.periods;
+      this.data.periods=settlePeriod(pending??[],meter);
+      try{this.persist();}catch(error){this.data.periods=pending;throw error;}
+    };
+  }
   setInvoice(taskId:string,stepId:string,index:number,value:unknown){
     const task=this.task(taskId);
     const invoice=charge(value);
@@ -261,8 +298,10 @@ export class AppStore {
     if(!meter)throw Error('未找到对应请求。');
     if(invoice)meter.invoice=invoice;else delete meter.invoice;
     const previous=this.data.tasks;
+    const periods=this.data.periods;
+    this.data.periods=settlePeriod(periods??[],meter);
     this.data.tasks=previous.map(t=>t.id===taskId?task:t);
-    try{this.persist();}catch(error){this.data.tasks=previous;throw error;}
+    try{this.persist();}catch(error){this.data.tasks=previous;this.data.periods=periods;throw error;}
   }
   organizeTask(id: string, patch: { title?: string; pinned?: boolean }) {
     const task = this.data.tasks.find((t) => t.id === id);
@@ -339,6 +378,7 @@ export class AppStore {
       throw new Error("至少保留一个工作空间。");
     if (this.scopeHasActive(id))
       throw new Error("请先取消工作空间中的活动任务。");
+    this.data.agentRules = this.data.agentRules?.filter(r=>r.workspaceId!==id);
     this.data.templates = this.data.templates.filter(
       (t) => t.workspaceId !== id,
     );
@@ -388,6 +428,7 @@ export class AppStore {
     if (!project) throw new Error("项目不存在。");
     if (this.scopeHasActive(project.workspaceId, id))
       throw new Error("请先取消项目中的活动任务。");
+    this.data.agentRules = this.data.agentRules?.filter(r=>r.projectId!==id);
     this.data.projects = this.data.projects.filter((p) => p.id !== id);
     this.data.tasks = this.data.tasks.filter((t) => t.projectId !== id);
     this.persist();
