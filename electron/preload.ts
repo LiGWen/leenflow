@@ -8,6 +8,7 @@ import type {
 } from "../shared/types";
 
 const api: LeenFlowAPI = {
+  visitSite: url => ipcRenderer.invoke('leisure:visit', url),
   checkRelease: () => ipcRenderer.invoke('app:check-release'),
   getState: () => ipcRenderer.invoke("app:state"),
   compareModels: (input) => ipcRenderer.invoke('task:compare', input),

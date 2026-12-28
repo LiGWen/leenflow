@@ -21,7 +21,11 @@ import {
   type Action,
 } from "./drops";
 import { room, rooms, solved, walk, type Direction } from "./crates";
+import { leisureText } from "../../shared/leisure";
+import { Leisure, type Section, sections } from "../leisure/Leisure";
+import { label } from "../leisure/labels";
 import "./games.css";
+import "../leisure/leisure.css";
 
 const tabs = { five: CircleDot, gems: Sparkles, boxes: Boxes };
 type Game = keyof typeof tabs;
@@ -47,6 +51,8 @@ export default function Arcade({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [section, setSection] = useState<Section>("browse");
+  const gaming = section === "games";
   const [game, setGame] = useState<Game>("five");
   const [moves, setMoves] = useState<number[]>([]);
   const [cpu, setCpu] = useState(true);
@@ -60,7 +66,7 @@ export default function Arcade({
   const puzzle = room(level);
   const cargo = path.at(-1)!;
   const won = solved(puzzle.targets, cargo);
-  const running = open && game === "gems" && playing && !drop.over;
+  const running = open && gaming && game === "gems" && playing && !drop.over;
   const ghost = cells(landing(drop)).map(([x, y]) => x + y * width);
   const active = cells(drop).map(([x, y]) => x + y * width);
 
@@ -168,8 +174,8 @@ export default function Arcade({
     <dialog
       ref={dialog}
       className="arcade"
-      aria-label={t("games")}
-      onKeyDown={key}
+      aria-label={leisureText(locale, "leisure")}
+      onKeyDown={gaming ? key : undefined}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -178,25 +184,27 @@ export default function Arcade({
       <header>
         <strong>
           <Gamepad2 size={20} />
-          {t("games")}
+          {leisureText(locale, "leisure")}
         </strong>
         <div>
-          {(Object.keys(tabs) as Game[]).map((id) => {
-            const Icon = tabs[id];
+          {(Object.keys(sections) as Section[]).map((id) => {
+            const Icon = sections[id];
             return (
               <button
                 key={id}
-                data-game={id}
-                aria-pressed={game === id}
+                data-section={id}
+                aria-pressed={section === id}
                 onClick={() => {
-                  if (id !== game) {
-                    setGame(id);
-                    setPlaying(false);
-                  }
+                  setPlaying(false);
+                  setSection(id);
                 }}
               >
                 <Icon size={16} />
-                {t(id)}
+                {id === "games"
+                  ? t("games")
+                  : id === "browse"
+                    ? leisureText(locale, "browse")
+                    : label(locale, id)}
               </button>
             );
           })}
@@ -206,7 +214,33 @@ export default function Arcade({
           {t("exit")}
         </button>
       </header>
-      {open && game === "five" && (
+      <Leisure locale={locale} active={open ? section : null} />
+      {gaming && (
+        <header className="game-list">
+          <div>
+            {(Object.keys(tabs) as Game[]).map((id) => {
+              const Icon = tabs[id];
+              return (
+                <button
+                  key={id}
+                  data-game={id}
+                  aria-pressed={game === id}
+                  onClick={() => {
+                    if (id !== game) {
+                      setGame(id);
+                      setPlaying(false);
+                    }
+                  }}
+                >
+                  <Icon size={16} />
+                  {t(id)}
+                </button>
+              );
+            })}
+          </div>
+        </header>
+      )}
+      {open && gaming && game === "five" && (
         <div className="play-area">
           <div className="five-board" role="group" aria-label={t("five")}>
             {five.board.map((stone, i) => (
@@ -285,7 +319,7 @@ export default function Arcade({
           </aside>
         </div>
       )}
-      {open && game === "boxes" && (
+      {open && gaming && game === "boxes" && (
         <div className="play-area">
           <div
             className="cargo-board"
@@ -350,7 +384,7 @@ export default function Arcade({
           </aside>
         </div>
       )}
-      {open && game === "gems" && (
+      {open && gaming && game === "gems" && (
         <div className="play-area">
           <div
             className="star-field"

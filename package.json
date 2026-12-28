@@ -1,6 +1,6 @@
 {
   "name": "leenflow",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "description": "灵流 · 面向每个人的多模型 AI 工作台",
@@ -20,7 +20,7 @@
     "preview:web": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
-    "test:desktop": "npm run build && node scripts/smoke.mjs && node scripts/smoke-plugins.mjs && node scripts/smoke-studio.mjs && node scripts/smoke-arcade.mjs",
+    "test:desktop": "npm run build && node scripts/smoke.mjs && node scripts/smoke-plugins.mjs && node scripts/smoke-studio.mjs && node scripts/smoke-arcade.mjs && node scripts/smoke-leisure.mjs",
     "test:packaged": "node scripts/smoke-packaged.mjs",
     "icons": "node scripts/icon.mjs",
     "build": "npm run typecheck && electron-vite build",
@@ -75,6 +75,7 @@
       "dist/**",
       "dist-electron/**",
       "build/icon.png",
+      "build/browser.html",
       "package.json"
     ],
     "extraResources": [

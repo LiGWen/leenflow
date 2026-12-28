@@ -1,6 +1,11 @@
 # 灵流研发进度
 
-> 当前版本：0.1.6 开发预览。记录日期：2026-12-28。
+> 当前版本：0.1.7 开发预览。记录日期：2026-12-28。
+
+## 0.1.7 娱乐
+
+- `release-0.1.7` 基于 `ca701ad`。`src/leisure/` 集成浏览导航、行情代码、本地播放队列、小说阅读；`src/games/Arcade.tsx` 统一入口。`electron/leisure-browser.ts` 单独临时会话，`electron/browser-toolbar.ts` 与 `build/browser.html` 提供本地工具栏。网页无工作台桥接，浏览不是模型工具，用户确认才打开。说明见 `docs/release-0.1.7.md`。
+- 2026-12-28 本地 `npm test` 16 文件 256 项通过，`npm run typecheck`、`npm run test:desktop`（含构建、八种语言和主题）、`npm run dist:win`、`npm run test:packaged` 和 studio / arcade / leisure 三组 `--packaged` 均通过。未签名 Windows x64 安装包 136.5 MiB。新桌面测试使用临时配置、模拟确认与内存站点、静音 WAV 和测试文本，不代表第三方网站播放、登录、实盘行情或干净系统安装验收。云端分发与校验文件以 GitHub 对应版本为准。
 
 ## 0.1.6 桌面体验与离线游戏
 

@@ -89,7 +89,7 @@ import { studioText } from './studio-i18n';
 import './studio.css';
 import { Gamepad2 } from 'lucide-react';
 import { desktopText } from '../shared/desktop';
-import { gameText } from './games/labels';
+import { leisureText } from '../shared/leisure';
 import { lazy, Suspense } from 'react';
 import { useRelease } from './useRelease';
 import { removeLibrary } from './local-library';
@@ -849,7 +849,7 @@ export default function App() {
             ))}
           </div>
           <button className="game-trigger" onClick={() => showGames('open')} aria-haspopup="dialog">
-            <Gamepad2 size={17}/>{gameText(locale,'games')}
+            <Gamepad2 size={17}/>{leisureText(locale,'leisure')}
           </button>
           <select
             aria-label={t("language")}

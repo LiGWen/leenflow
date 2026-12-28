@@ -1,0 +1,229 @@
+dialog.arcade {
+  width: min(960px, 96vw);
+  overflow: auto;
+}
+.arcade [hidden] {
+  display: none !important;
+}
+.arcade > header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+  padding: 12px 18px;
+}
+.arcade > header div {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.arcade > header.game-list {
+  position: static;
+  justify-content: center;
+  padding: 8px;
+}
+.arcade > header.game-list button {
+  padding: 6px 12px;
+}
+.arcade .five-board {
+  width: min(100%, calc(94dvh - 175px));
+}
+.rest-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: min(550px, 75vh);
+  padding: 20px 24px;
+  background: var(--bg);
+  color: var(--text);
+}
+.rest-panel button,
+.rest-panel input,
+.rest-panel select {
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+}
+.rest-panel button {
+  padding: 8px 12px;
+}
+.rest-panel .rest-primary {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  border-color: transparent;
+}
+.rest-panel .rest-primary:hover {
+  filter: brightness(0.92);
+}
+.rest-panel small,
+.rest-empty p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.rest-panel p[role="alert"] {
+  margin: 0;
+  color: var(--danger, var(--text));
+}
+.rest-tools,
+.rest-address,
+.rest-sites h3,
+.rest-sites button span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rest-address {
+  padding: 4px 5px 4px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+.rest-address:focus-within {
+  border-color: var(--accent);
+}
+.rest-address input {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  flex: 1;
+  padding: 6px;
+}
+.rest-address > svg,
+.rest-sites h3 svg,
+.rest-empty svg {
+  color: var(--accent);
+}
+.rest-sites h3 {
+  margin: 4px 0 7px;
+  font-size: 14px;
+}
+.rest-sites > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.rest-sites button {
+  display: grid;
+  justify-content: stretch;
+  gap: 2px;
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--panel);
+}
+.rest-sites button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.rest-sites button span {
+  justify-content: space-between;
+  font-weight: 600;
+}
+.rest-sites button small,
+.rest-tools small,
+.rest-screen strong,
+.rest-queue b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rest-sites button svg {
+  color: var(--muted);
+}
+.rest-tools {
+  flex-wrap: wrap;
+}
+.rest-tools small {
+  flex: 1;
+  min-width: 70px;
+}
+.rest-tools select {
+  width: auto;
+  max-width: 195px;
+  padding: 7px;
+}
+.rest-tools input[type="range"] {
+  width: 122px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.rest-empty {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+}
+.rest-empty :is(h2, p) {
+  margin: 0;
+}
+.rest-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 16px;
+  flex: 1;
+}
+.rest-screen {
+  min-width: 0;
+}
+.rest-screen video {
+  display: block;
+  width: 100%;
+  height: clamp(245px, 50vh, 440px);
+  border-radius: 14px;
+  background: #0d1017;
+}
+.rest-screen strong {
+  display: block;
+  padding: 14px 0;
+}
+.rest-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 55vh;
+  overflow: auto;
+}
+.rest-queue button {
+  justify-content: start;
+  padding: 12px;
+}
+.rest-queue b {
+  font-weight: 500;
+}
+.rest-queue span {
+  min-width: 20px;
+  color: var(--muted);
+}
+.rest-book {
+  flex: 1 0 auto;
+  height: clamp(290px, 55vh, 620px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 25px min(8vw, 105px);
+  font-family: Georgia, "Songti SC", SimSun, serif;
+  line-height: 1.95;
+  letter-spacing: 0.025em;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.rest-book[data-paper="true"] {
+  background: #f6efd9;
+  color: #463421;
+}
+.arcade :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-height: 760px) {
+  .rest-panel {
+    padding: 14px 18px;
+    gap: 8px;
+  }
+  .arcade .play-area {
+    min-height: 0;
+    padding: 16px;
+  }
+}

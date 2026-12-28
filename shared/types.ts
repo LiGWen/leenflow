@@ -189,6 +189,7 @@ export interface ComparisonInput {
 }
 
 export interface LeenFlowAPI {
+  visitSite(url: string): Promise<boolean>;
   checkRelease(): Promise<string|null>;
   compareModels(input: ComparisonInput): Promise<string[]>;
   importKnowledge(): Promise<import('./knowledge').KnowledgeDocument | null>;

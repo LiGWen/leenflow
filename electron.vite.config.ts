@@ -15,8 +15,8 @@ export default defineConfig({
       outDir: "dist-electron",
       emptyOutDir: false,
       rollupOptions: {
-        input: "electron/preload.ts",
-        output: { format: "cjs", entryFileNames: "preload.cjs" },
+        input: { preload: 'electron/preload.ts', browser: 'electron/browser-toolbar.ts' },
+        output: { format: "cjs", entryFileNames: "[name].cjs" },
       },
     },
   },

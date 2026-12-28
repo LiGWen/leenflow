@@ -43,7 +43,7 @@ try {
   const tab = (id) => dialog.locator(`[data-game="${id}"]`).click();
   const shot = async (id) => {
     if (process.argv.includes("--shots"))
-      await page.screenshot({ path: `release/ui-0.1.6-${id}.png` });
+      await page.screenshot({ path: `release/ui-0.1.7-${id}.png` });
   };
   await page.setViewportSize({ width: 940, height: 720 });
   await page.locator('[data-view="everyday"]').click();
@@ -60,6 +60,7 @@ try {
   await page.locator('[data-view="pro"]').click();
   await page.locator("#prompt").fill("保留这个草稿");
   await trigger.click();
+  await dialog.locator('[data-section="games"]').click();
   await dialog.locator('[data-point="112"]').click();
   assert.equal(await dialog.locator('[data-stone="2"]').count(), 1);
   await btn("撤销").click();

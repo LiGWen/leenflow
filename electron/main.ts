@@ -11,6 +11,7 @@ import {
   clipboard,
 } from "electron";
 import { open, writeFile } from "node:fs/promises";
+import { LeisureBrowser } from './leisure-browser';
 import { checkRelease } from './releases';
 import { desktopText } from '../shared/desktop';
 import { validateArtifact } from "./artifacts";
@@ -111,6 +112,8 @@ async function initialize(): Promise<void> {
       return action(...args);
     });
   const id = (value: unknown) => text(value, "ID", 100);
+  const leisure = new LeisureBrowser(directory, () => store.settings().locale);
+  handle('leisure:visit', (url: unknown) => leisure.visit(mainWindow!, url));
   handle("app:state", () => ({
     templates: store.templates(),
     plugins: plugins.list(),
@@ -429,6 +432,7 @@ async function initialize(): Promise<void> {
     mainWindow.webContents.on('did-start-loading',()=>{scan?.abort();project.close();});
     mainWindow.on("closed", () => {
       scan?.abort();project.close();
+      leisure.close();
       mainWindow = null;
     });
     if (rendererUrl) await mainWindow.loadURL(rendererUrl);

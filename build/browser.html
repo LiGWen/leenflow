@@ -1,0 +1,96 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>LeenFlow</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          14px system-ui,
+          sans-serif;
+      }
+      body {
+        margin: 0;
+      }
+      form,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 12px;
+        height: 48px;
+      }
+      footer {
+        height: 32px;
+        font-size: 12px;
+        justify-content: space-between;
+        background: color-mix(in srgb, CanvasText 5%, Canvas);
+      }
+      input,
+      button,
+      select {
+        font: inherit;
+        border: 1px solid color-mix(in srgb, CanvasText 24%, Canvas);
+        border-radius: 8px;
+        height: 32px;
+        box-sizing: border-box;
+        padding: 0 10px;
+      }
+      button {
+        cursor: pointer;
+        min-width: 34px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button[type="submit"] {
+        background: #146954;
+        color: #fff;
+      }
+      input {
+        flex: 1;
+        min-width: 90px;
+      }
+      strong,
+      span {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      strong {
+        direction: ltr;
+      }
+      span {
+        color: light-dark(#a12515, #ffb5a7);
+      }
+      select {
+        height: 24px;
+        max-width: 34%;
+      }
+    </style>
+  </head>
+  <body>
+    <form>
+      <button type="button" id="back">←</button
+      ><button type="button" id="forward">→</button
+      ><button type="button" id="refresh">↻</button
+      ><input
+        type="text"
+        maxlength="4096"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="https://"
+      /><button type="submit"></button>
+    </form>
+    <footer>
+      <strong></strong><span role="status"></span
+      ><select></select>
+    </footer>
+  </body>
+</html>
