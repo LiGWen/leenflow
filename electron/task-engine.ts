@@ -120,7 +120,12 @@ export class TaskEngine {
     this.ensureCapacity();
     if(this.running.has(source))throw Error('请先等待当前任务结束。');
     const sourceTask=this.store.task(source);
-    if(sourceTask.team?.some(member=>this.store.agentRule(scopeOf(sourceTask),member.id)?.local))sourceTask.localOnly=true;
+    for (const member of sourceTask.team ?? []) {
+      const rule = this.store.agentRule(scopeOf(sourceTask), member.id);
+      if (!rule) continue;
+      if (rule.local) sourceTask.localOnly = true;
+      if (rule.model !== member.model) throw Error('团队成员模型已更改，请从智能体中心重新发起。');
+    }
     const task=recoverTeam(sourceTask,this.store,from,feedback);
     this.publish(task);return task;
   }

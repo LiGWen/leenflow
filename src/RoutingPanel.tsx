@@ -26,7 +26,7 @@ const strings = {
   monthly:'每月预算|每月預算|Monthly budget|月予算|월 예산|Presupuesto mensual|Budget mensuel|Monatsbudget',
   periods:'开启后跨项目按本机自然日/月累计，金额独立于聊天明文保存。费用未知或币种不符时暂停。|啟用後按本機日/月跨專案累計，費用另存，未知或幣別不符暫停。|Local day/month from activation, across projects. Costs saved separately; unknown or mixed charges block calls.|有効時は全プロジェクトで日/月別記録。不明・異通貨は停止。|활성화 후 모든 프로젝트의 일/월 비용 별도 저장. 미상·다른 통화는 중지.|Desde activación, gasto local diario/mensual global. Se bloquean cargos desconocidos u otra moneda.|Coûts globaux par jour/mois local dès activation. Frais inconnus ou devise différente : arrêt.|Ab Aktivierung globale Tages-/Monatskosten lokal gespeichert. Unbekannte oder fremde Währung stoppt Aufrufe.',
   context:'上下文 Token（0 未知）|上下文 Token（0 未知）|Context tokens (0 unknown)|文脈長（0 不明）|컨텍스트 (0 미상)|Contexto (0 desconocido)|Contexte (0 inconnu)|Kontext (0 unbekannt)',
-  vision:'支持图片（仅标记，当前只发文本）|支援圖片（僅標記，目前只發文字）|Vision (label only; text sent)|画像対応（表示のみ・文のみ送信）|이미지 지원 (표시만, 텍스트 전송)|Visión (etiqueta, solo texto)|Vision (indication, texte seul)|Bildfähig (Angabe, nur Text)',
+  vision:'优先用于图片相关需求（只发文本）|圖片相關需求優先（只發文字）|Prefer for image-related prompts (text only)|画像関連の質問で優先（文のみ）|이미지 관련 질문 우선 (텍스트만)|Preferir para consultas de imágenes (solo texto)|Préférer pour les questions sur les images (texte seul)|Für Bildfragen bevorzugen (nur Text)',
   value:'实测性价比排名|實測性價比排名|Measured value ranking|費用対効果順位|가성비 순위|Clasificación por valor|Rapport qualité-prix|Preis-Leistung',
   general:'算术|算術|Arithmetic|算術|산술|Aritmética|Calcul|Rechnen',
   analysis:'推理|推理|Reasoning|推論|추론|Razonamiento|Raisonnement|Logik',

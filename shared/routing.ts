@@ -123,7 +123,7 @@ export function rank(
   history: Sample[],
   prompt = '',
 ) {
-  const {tokens,complex}=demand(prompt);
+  const {tokens,complex,vision}=demand(prompt);
   const profile=(p:Provider)=>policy.profiles?.find(x=>x.key===fingerprint(p));
   return providers
     .filter(p=>!profile(p)?.context || profile(p)!.context>=tokens)
@@ -147,11 +147,12 @@ export function rank(
       };
       const within =
         !policy.limit || data.cost === undefined || data.cost <= policy.limit;
-      const reason = `${policy.strategy} · ${category} · ${complex?'复杂':'常规'} · 专项 ${skill.passed}/${skill.tests} · 名称规则${match ? "匹配" : "未匹配"} · 成功 ${data.ok}/${data.count} · 测试 ${data.passed}/${data.tests} · ${data.latency ?? "—"} ms · ${policy.currency} ${data.cost?.toFixed(6) ?? "—"}/次`;
+      const imageMatch = vision && !!profile(provider)?.vision;
+      const reason = `${policy.strategy} · ${category} · ${imageMatch ? '图片偏好匹配（仅文本） · ' : ''}${complex?'复杂':'常规'} · 专项 ${skill.passed}/${skill.tests} · 名称规则${match ? "匹配" : "未匹配"} · 成功 ${data.ok}/${data.count} · 测试 ${data.passed}/${data.tests} · ${data.latency ?? "—"} ms · ${policy.currency} ${data.cost?.toFixed(6) ?? "—"}/次`;
       return {
         provider,
         reason,
-        score: scores[policy.strategy],
+        score: scores[policy.strategy] + (imageMatch ? 0.15 : 0),
         quality,
         within,
       };

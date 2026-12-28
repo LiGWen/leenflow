@@ -13,6 +13,14 @@ it('grades reasoning, code and constrained writing locally',()=>{
   expect(probes.writing.pass('Come to our writing workshop\nJoin us on Friday afternoon')).toBe(true);
   expect(probes.writing.pass('Workshop\nFriday')).toBe(false);
 });
+it('prefers tagged models for image questions without overriding budget or local preference',()=>{
+  const policy={...defaultPolicy,profiles:[{key:fingerprint(b),context:0,vision:true}]};
+  expect(rank([a,b],'general',policy,[],'分析图片')[0].provider.id).toBe('b');
+  expect(rank([a,b],'general',policy,[],'hello')[0].provider.id).toBe('a');
+  expect(rank([{...a,local:true},b],'general',{...policy,strategy:'local'},[],'OCR')[0].provider.id).toBe('a');
+  const history:Sample[]=[{probe:undefined,step:{...createPlan(input,[b]).steps[0],status:'completed',requests:[{reported:{amount:1,currency:'USD'}}]}}];
+  expect(rank([a,b],'general',{...policy,limit:0.5},history,'OCR')[0].provider.id).toBe('a');
+});
 it('applies limits by fingerprint and checks budget fields',()=>{
   const policy=validatePolicy({...defaultPolicy,profiles:[{key:fingerprint(a),context:1024,vision:true}],daily:1,monthly:5});
   expect(rank([a,b],'writing',policy,[],'文'.repeat(1000)).map(item=>item.provider.id)).toEqual(['b']);

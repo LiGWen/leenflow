@@ -23,6 +23,8 @@ const service = createServer((req, res) => {
           },
           { member: 1, title: "Review", instruction: "check", after: [1, 2] },
         ])
+      : body.includes('LeenFlow checkpoint v1')
+        ? '[]'
       : body.includes("LeenFlow review v1")
         ? JSON.stringify([{member:2,title:'Correct',instruction:'check contradictions',after:[1,3]}])
       : body.includes("LeenFlow benchmark 1")
@@ -216,12 +218,26 @@ try {
   await center.locator('[data-adaptive]').check();
   await center.locator('[data-team-mode]').selectOption('auto');
   await center.locator('[data-collaborate]').click();
-  await page.waitForFunction(async()=>{
-    const task=(await window.leenflow.getState()).tasks[0];
-    return task?.adaptive && task.status==='completed';
-  });
-  const states=await page.evaluate(async()=> (await window.leenflow.getState()).tasks[0].steps.map(s=>[s.kind,s.status,!!s.review,s.requests?.length]));
-  assert.equal(requests.length,18,JSON.stringify(states));
+  // Poll from Node: a Promise returned by an async browser predicate can be
+  // treated as truthy before the IPC state snapshot has arrived.
+  async function waitForTeam(prompt) {
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      const task = await page.evaluate(async (goal) =>
+        (await window.leenflow.getState()).tasks.find(t => t.team && t.prompt === goal), prompt);
+      if (task && ['completed', 'failed', 'cancelled'].includes(task.status)) {
+        assert.equal(task.status, 'completed', task.error);
+        return task;
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.fail('Team did not finish within 15 seconds');
+  }
+  const reviewed = await waitForTeam('Revise a brief');
+  assert.ok(reviewed.adaptive);
+  assert.equal(reviewed.steps.length, 7);
+  assert.ok(reviewed.steps.every((s) => s.status === 'completed' && s.requests?.length === 1));
+  assert.equal(requests.length, 18);
   await page.locator('.team-graph [data-node="6"]').waitFor();
   assert.equal(await page.locator('.team-graph [data-node]').count(),7);
   assert.equal(JSON.parse(requests[16].messages.at(-1).content).references.length,2);
@@ -240,6 +256,19 @@ try {
   await page.waitForFunction(async()=> (await window.leenflow.getState()).tasks[0]?.status==='completed');
   assert.equal(requests.length,19);
   assert.match(JSON.stringify(requests.at(-1)),/LeenFlow programming/);
+  await open();
+  await tab('teams');
+  await center.locator('[data-team-goal]').fill('Drop unnecessary work');
+  await center.locator('[data-adjust-plan]').check();
+  await center.locator('[data-adaptive]').uncheck();
+  await center.locator('[data-team-mode]').selectOption('auto');
+  await center.locator('[data-collaborate]').click();
+  const adjusted = await waitForTeam('Drop unnecessary work');
+  assert.equal(adjusted.steps.length, 5);
+  assert.ok(adjusted.adjustPlan && adjusted.steps[3].checkpoint);
+  assert.equal(requests.length, 24);
+  assert.equal(JSON.parse(requests[23].messages.at(-1).content).references.length, 2);
+  console.log('PASS: checkpoint removes unneeded work before synthesis');
   console.log('PASS: adaptive review, scoped corrections, period limits and approved benchmark queue');
   console.log(
     "PASS: execution graph, branch replay, approved replan and cancel",

@@ -6,9 +6,8 @@ export type Member = {
   model: string;
   local: boolean;
 };
-export type TeamInput = TaskInput & { members: Member[]; adaptive?: boolean };
-// At most one extra pass; reviewer may keep, remove or replace proposed
-// follow-ups. Only earlier results can be referenced; model cannot add tools.
+export type TeamInput = TaskInput & { members: Member[]; adaptive?: boolean; adjustPlan?: boolean };
+// One final review can request up to three corrections.
 export function readRevision(raw:string, size:number, originals:number):Node[]{
   const fail=()=>Error('复核格式无效，请检查后重新规划。');
   if(raw.length>12000)throw fail();
@@ -61,6 +60,17 @@ export function members(input: Member[]): Member[] {
   if (new Set(clean.map((m) => m.id)).size !== clean.length)
     throw Error("团队成员不能重复。");
   return clean;
+}
+// The coordinator can replace only the unexecuted tail. Revalidate the
+// combined graph, including dependencies and the two-member minimum.
+export function adjustGraph(plan: Node[], raw: string, count: number): Node[] {
+  if (raw.length > 24000) throw Error('调整计划过长。');
+  const body = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  if (body === 'KEEP') return plan;
+  let tail: unknown;
+  try { tail = JSON.parse(body); } catch { throw Error('调整计划格式无效。'); }
+  if (!Array.isArray(tail) || tail.length > 6) throw Error('调整计划需要 0–6 项待办。');
+  return parseGraph(JSON.stringify([...plan.slice(0, 2), ...tail]), count);
 }
 export function parseGraph(raw: string, count: number): Node[] {
   const invalid = () =>

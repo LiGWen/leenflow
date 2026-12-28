@@ -36,5 +36,6 @@ export function demand(prompt:string){
   // Rough text-only estimate with room for instructions, not tokenization.
   const tokens=Math.ceil(prompt.length*0.35 + (prompt.match(/[^\x00-\x7f]/g)?.length??0)*0.9)+512;
   const complex=prompt.length>600 || /综合|推理|架构|多步|比较|分析|复杂|debug|analy[sz]e|architecture|compare|reasoning/i.test(prompt);
-  return {tokens,complex};
+  const vision = /识图|看图|分析图片|图片分析|截图|图像识别|image analysis|analy[sz]e (?:an? |the )?image|screenshot|\bocr\b/i.test(prompt);
+  return {tokens,complex,vision};
 }

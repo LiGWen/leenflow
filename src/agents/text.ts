@@ -12,6 +12,7 @@ const words = {
     "创建新任务，逐步确认，可能产生新费用。|建立新任務，逐步確認，可能收費。|New task with step approval. Charges may apply.|新規タスク・逐次確認。料金発生の場合あり。|새 작업, 단계별 확인. 요금 발생 가능.|Nueva tarea con confirmación, posible coste.|Nouvelle tâche avec confirmation, frais possibles.|Neue Aufgabe mit Bestätigung. Kosten möglich.",
   collaborate:
     "规划并协作|規劃並協作|Plan and collaborate|計画と協働|계획 및 협업|Planificar y colaborar|Planifier et collaborer|Planen und zusammenarbeiten",
+  adjustPlan: '前两项完成后调整剩余分工（多一次评估，最多 8 项分工）|前兩項後調整分工（另加一次評估，最多 8 項）|Revise remaining work after two tasks (one extra check, up to 8 tasks)|2件後に計画調整（確認1回追加、最大8件）|두 작업 후 재조정 (검토 1회 추가, 최대 8개)|Reajustar tras dos tareas (una revisión extra, hasta 8 tareas)|Réviser après deux tâches (un contrôle en plus, 8 tâches max.)|Nach zwei Aufgaben neu planen (eine Prüfung extra, bis zu 8 Aufgaben)',
   adaptive:
     "总控复核并按结果调整任务（可能额外收费）|總控覆核並依結果調整任務（可能額外收費）|Review and adapt tasks to results (extra charges possible)|結果を確認して調整（追加費用あり）|결과 검토 및 작업 조정 (추가 비용 가능)|Revisar y ajustar tareas (posibles cargos extra)|Réviser et ajuster les tâches (frais possibles)|Ergebnisse prüfen und Aufgaben anpassen (evtl. Mehrkosten)",
   teamHint:

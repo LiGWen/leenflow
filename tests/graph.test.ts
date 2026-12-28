@@ -61,6 +61,46 @@ function setup(complete: Completion) {
   const engine = new TaskEngine(store, () => {}, complete);
   return { store, engine };
 }
+it('replaces only pending work, preserving approvals and invalidating stale branches', async () => {
+  const tail = [{...second, title:'new', after:[2]}, {...first, title:'finish', after:[3,1]}];
+  const calls: {assignment?:string; references: {title:string}[]}[] = [];
+  const {engine, store} = setup(async (_p, _k, messages, _signal, emit) => {
+    const data = JSON.parse(messages[1].content);
+    calls.push(data);
+    const result = messages[0].content.includes('plan v1') ? graph :
+      data.assignment.includes('checkpoint v1') ? JSON.stringify(tail) :
+      data.assignment.includes('review v1') ? '[]' : 'done';
+    emit(result); return result;
+  });
+  const t = engine.createTeam({...input, adjustPlan:true, adaptive:true});
+  engine.start(t.id);
+  await vi.waitFor(()=>expect(store.task(t.id).status).toBe('completed'));
+  const steps = store.task(t.id).steps;
+  expect(steps.map(s=>s.title)).toEqual(['AI 规划','a','b','中途调整','new','finish','总控复核','汇总交付']);
+  expect(calls[3].references.map(r=>r.title)).toEqual(['a','b']);
+  expect(calls[4].references.map(r=>r.title)).toEqual(['b']);
+  expect(calls[7].references.map(r=>r.title)).toEqual(['a','b','new','finish']);
+  const redo = engine.recover(t.id, steps[1].id, '');
+  expect(redo.steps).toHaveLength(4);
+  expect(redo.steps[3].status).toBe('pending');
+  const branch = engine.recover(t.id, steps[4].id, '');
+  expect(branch.steps[3].reused).toBe(true);
+  expect(branch.steps[6].status).toBe('pending');
+  engine.start(branch.id);
+  expect(store.task(branch.id).steps[4].status).toBe('awaiting-approval');
+  expect(calls).toHaveLength(8);
+});
+it.each(['[]', 'KEEP', '[{"member":2,"title":"bad","instruction":"x","after":[3]}]', '[{"member":1,"title":"x","instruction":"x","after":[],"model":"x"}]'])('bounds checkpoint output %s', async output=>{
+  const {engine, store} = setup(async (_p, _k, messages, _signal, emit) => {
+    const result = messages[0].content.includes('plan v1') ? graph : messages[1].content.includes('checkpoint v1') ? output : 'done';
+    emit(result); return result;
+  });
+  const t = engine.createTeam({...input, adjustPlan:true});
+  engine.start(t.id);
+  const valid = output === '[]' || output === 'KEEP';
+  await vi.waitFor(()=>expect(store.task(t.id).status).toBe(valid?'completed':'failed'));
+  expect(store.task(t.id).steps).toHaveLength(valid ? (output === 'KEEP' ? 6 : 5) : 4);
+});
 it('validates bounded corrections and rebuilds only the affected adaptive branch', async()=>{
   const correction=JSON.stringify([{...second,title:'verify',after:[1,3]}]);
   const {engine,store}=setup(async(_p,_k,messages,_s,emit)=>{
@@ -158,6 +198,14 @@ it("branches from a failed node with no inherited charges or automatic calls", a
   expect(replan.steps).toHaveLength(1);
   expect(replan.mode).toBe("confirm");
   expect(replan.steps[0].instruction).not.toContain("private-output");
+});
+it('requires a fresh team when a role was rebound after execution', () => {
+  const {engine, store} = setup(async () => '');
+  const team = engine.createTeam({...input, mode:'confirm'});
+  engine.start(team.id);
+  engine.cancel(team.id);
+  engine.setAgentRule({workspaceId:team.workspaceId!}, 'one', {id:'one', model:store.providers()[0].id, plugins:[], local:true});
+  expect(() => engine.recover(team.id, '', 'new')).toThrow(/成员模型已更改/);
 });
 it("cancels all pending nodes while awaiting approval", () => {
   const { engine, store } = setup(async () => "");

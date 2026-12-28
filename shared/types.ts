@@ -95,6 +95,7 @@ export interface Settings {
 }
 
 export interface TaskStep {
+  checkpoint?: boolean;
   review?: boolean;
   reused?:boolean;
   agent?:string;
@@ -118,6 +119,7 @@ export interface TaskStep {
 }
 
 export interface AgentTask {
+  adjustPlan?: boolean;
   adaptive?: boolean;
   agentScope?: { id: string; revision: string };
   originId?:string;

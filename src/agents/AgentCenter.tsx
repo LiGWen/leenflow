@@ -53,6 +53,7 @@ export function AgentCenter(props: StudioProps) {
   const [checked, check] = useState<string[]>([]);
   const [teamGoal, setTeamGoal] = useState("");
   const [teamAuto, setTeamAuto] = useState(false);
+  const [adjustPlan, setAdjustPlan] = useState(false);
   const [adaptive, setAdaptive] = useState(false);
   const [busy, lock] = useState(false);
   const [auto, runAuto] = useState(false);
@@ -599,6 +600,7 @@ export function AgentCenter(props: StudioProps) {
           {!!d.teams.length && (
             <>
               <p>{a("teamHint")}</p>
+              <label><input type="checkbox" data-adjust-plan checked={adjustPlan} onChange={e=>setAdjustPlan(e.target.checked)}/>{a('adjustPlan')}</label>
               <label><input type="checkbox" data-adaptive checked={adaptive} onChange={e=>setAdaptive(e.target.checked)}/>{a('adaptive')}</label>
               <textarea
                 data-team-goal
@@ -644,6 +646,7 @@ export function AgentCenter(props: StudioProps) {
                       projectId,
                       locale,
                       prompt: teamGoal,
+                      adjustPlan,
                       adaptive,
                       mode: teamAuto ? "auto" : "confirm",
                       preferredProviderId: "",
