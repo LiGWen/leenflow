@@ -30,6 +30,7 @@ jobs:
       - run: node scripts/smoke-studio.mjs --packaged
       - run: node scripts/smoke-arcade.mjs --packaged
       - run: node scripts/smoke-leisure.mjs --packaged
+      - run: node scripts/smoke-agents.mjs --packaged
       - uses: actions/upload-artifact@v4
         with:
           name: LeenFlow-Windows-x64

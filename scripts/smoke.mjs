@@ -690,7 +690,7 @@ try {
       `Library overflow ${locale}`,
     );
     await window.keyboard.press("Escape");
-    await window.locator(".lf-sidebar nav button").nth(1).click();
+    await window.locator('.lf-sidebar nav [data-page="board"]').click();
     await window.locator(".task-board-page h1").waitFor();
     assert.equal(await window.locator(".board-lane").count(), 4);
     await window.keyboard.press("Control+k");

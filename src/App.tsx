@@ -93,6 +93,9 @@ import { leisureText } from '../shared/leisure';
 import { lazy, Suspense } from 'react';
 import { useRelease } from './useRelease';
 import { removeLibrary } from './local-library';
+import { txt } from './agents/text';
+import { forgetScope } from './agents/data';
+import { AgentCenter } from './agents/AgentCenter';
 import './desktop.css';
 const Arcade = lazy(() => import('./games/Arcade'));
 type View = 'everyday' | 'pro' | 'develop';
@@ -129,6 +132,7 @@ const initial: AppState = {
 type Page =
   | "chat"
   | "board"
+  | "agents"
   | "history"
   | "models"
   | "discovery"
@@ -521,7 +525,7 @@ export default function App() {
     if (
       !api ||
       !window.confirm(
-        `${t("confirmDelete")}\n${value.name}\n${t("deleteScope")}\n${studioText(locale,'clearDocs')} · ${studioText(locale,'knowledge')}${kind === "workspace" && state.templates.some((template) => template.workspaceId === value.id) ? `\n${t("remove")} · ${l("library")} (${state.templates.filter((template) => template.workspaceId === value.id).length})` : ""}`,
+        `${t("confirmDelete")}\n${value.name}\n${t("deleteScope")}\n${txt(locale,'agents')} · ${txt(locale,'memory')} · ${studioText(locale,'clearDocs')} · ${studioText(locale,'knowledge')}${kind === "workspace" && state.templates.some((template) => template.workspaceId === value.id) ? `\n${t("remove")} · ${l("library")} (${state.templates.filter((template) => template.workspaceId === value.id).length})` : ""}`,
       )
     )
       return;
@@ -536,7 +540,7 @@ export default function App() {
       setWorkspace(next.workspaces[0].id);
       setProject("*");
     } else setProject("*");
-    try { removeLibrary(kind, value.id); } catch { handleError(studioText(locale,'storageError')); }
+    try { forgetScope(kind, value.id); removeLibrary(kind, value.id); } catch { handleError(studioText(locale,'storageError')); }
   };
   const saveScope = async (e: FormEvent) => {
     e.preventDefault();
@@ -594,6 +598,7 @@ export default function App() {
       ]
     : [];
   const label = (id:Page) => {
+    if(id==='agents') return txt(locale,'agents');
     if(id==='board') return workbenchText(locale,'board');
     if(id==='plugins') return pluginText(locale,'plugins');
     if(id==='compare'||id==='knowledge'||id==='flow'||id==='code'||id==='usage') return studioText(locale,id);
@@ -765,6 +770,7 @@ export default function App() {
           {(
             [
               { id: "chat", icon: MessageSquare },
+              { id: "agents", icon: Bot },
               { id: "board", icon: Columns3 },
               { id: 'compare',icon:Columns2 },
               { id: 'knowledge',icon:Files },
@@ -776,7 +782,7 @@ export default function App() {
               { id: "discovery", icon: Compass },
               { id: "plugins", icon: Puzzle },
             ] as const
-          ).filter(({id}) => view === 'pro' || (view === 'everyday'
+          ).filter(({id}) => view === 'pro' || id === 'agents' || (view === 'everyday'
             ? ['chat','history','knowledge','models','discovery','usage']
             : ['code','chat','history','knowledge','models','plugins','compare','flow']).includes(id))
             .map(({ id, icon: Icon }) => (
@@ -1331,6 +1337,7 @@ export default function App() {
                 </p>
               </div>
             )}
+            {page==='agents' && <div className="studio-host"><AgentCenter key={scopeKey} {...studio}/></div>}
             <div hidden={!isStudio} className="studio-host">
               <div hidden={page!=='compare'}><ComparePage key={scopeKey} {...studio}/></div>
               <div hidden={page!=='flow'}><WorkflowPage key={scopeKey} {...studio} onDirtyChange={setFlowDirty}/></div>

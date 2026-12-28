@@ -1,0 +1,81 @@
+.agent-center {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.agent-center :is(button, input, select) {
+  max-width: 100%;
+  font-size: 13px;
+}
+.agent-center .flow-actions {
+  margin: 12px 0;
+}
+.agent-center button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.agent-center pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 230px;
+  background: var(--bg);
+  padding: 14px;
+  border-radius: 10px;
+}
+.agent-center article {
+  border-top: 1px solid var(--border);
+  padding: 16px 0;
+  margin-top: 16px;
+}
+.agent-center article button {
+  margin-right: 8px;
+}
+.agent-center .compare-picks:empty {
+  display: none;
+}
+.agent-center summary {
+  cursor: pointer;
+  margin: 12px 0;
+  color: var(--accent);
+}
+.agent-grid {
+  display: grid;
+  grid-template-columns: minmax(145px, 23%) minmax(0, 1fr);
+  gap: 16px;
+}
+.agent-grid aside {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 2px;
+}
+.agent-grid aside button {
+  justify-content: start;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agent-grid b {
+  color: var(--accent);
+  min-width: 20px;
+}
+.agent-center .memory-list {
+  display: grid;
+  gap: 5px;
+}
+.agent-center input[type="file"] {
+  width: 180px;
+}
+.agent-center .studio-row strong {
+  font-size: 17px;
+}
+.agent-center .compare-picks label {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-center .flow-fields label {
+  min-width: 0;
+}

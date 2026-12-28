@@ -2,7 +2,7 @@
 
 把零散的会议记录整理成行动清单，下次开会还能沿用同一套提问。灵流是一款多模型 AI 桌面工作台，你可以接入本机或云端模型，按项目管理对话，在发送前确认内容交给谁。
 
-> **0.1.7 开发预览** · [娱乐使用说明](docs/release-0.1.7.md) · [桌面工作台](docs/release-0.1.6.md) · [工作流、文档问答与用量](docs/release-0.1.5.md) · [提示词与对话整理](docs/release-0.1.4.md)
+> **0.1.8 开发预览** · [智能调度系列说明](docs/agents.md) · [娱乐使用说明](docs/release-0.1.7.md) · [桌面工作台](docs/release-0.1.6.md) · [工作流、文档问答与用量](docs/release-0.1.5.md) · [提示词与对话整理](docs/release-0.1.4.md)
 
 在顶部切换「日常」「专业」「编程」。编程空间支持多文件标签、Monaco 编辑器和快照回滚；知识库可按项目明确保存到本机。想休息时，点「娱乐」即可打开独立浏览窗口看新闻、视频和行情，也能离线播放本地音视频、读小说、玩五子棋、星落消除和推箱子。按 `Esc` 收起娱乐面板，回到原来的工作。
 
@@ -62,7 +62,7 @@ npm run test:desktop
 npm run dist:win
 ```
 
-安装程序输出到 `release/LeenFlow-0.1.7-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
+安装程序输出到 `release/LeenFlow-0.1.8-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
 
 目前未配置代码签名证书，Windows SmartScreen 可能提示未知发布者。正式发行前应使用自己的签名证书签名，禁止通过关闭系统安全保护解决。
 
