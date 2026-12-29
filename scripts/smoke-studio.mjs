@@ -72,7 +72,9 @@ const server = createServer(async (req, res) => {
   const request = JSON.parse(body);
   seen.push(request);
   res.writeHead(200, { "Content-Type": "text/event-stream" });
-  const result = request.messages.at(-1).content.includes('BUNDLE_TASK')
+  const result = request.messages.at(-1).content.includes('BUILD_REPAIR:')
+    ? '```json\n'+JSON.stringify({files:[{path:'src/components/demo.ts',text:'const score = 77;'}]})+'\n```'
+    : request.messages.at(-1).content.includes('BUNDLE_TASK')
     ? '```json\n'+JSON.stringify({files:[{path:'src/components/demo.ts',text:'const score = 88;'}]})+'\n```'
     : request.messages.at(-1).content.includes("REVISE_THE_CODE")
     ? "```ts filename=demo.ts\nconst score = 99;\n```"
@@ -437,7 +439,7 @@ try {
   const idx=code.locator('.index-panel');await idx.locator('summary').click();await allowDialog();await idx.getByText('构建本地索引').click();
   await idx.getByLabel('索引关键字').fill('score');await idx.getByText('查找索引').click();await idx.locator('button').filter({hasText:'debug.js:1'}).waitFor();
   console.log('PASS: interactive PTY input and output, stop and index unopened project source.');
-  const runtime = code.locator('.runtime-panel:not(.terminal-panel):not(.debug-panel):not(.code-task-panel):not(.git-panel)');
+  const runtime = code.locator('.runtime-panel:not(.repair-panel):not(.terminal-panel):not(.debug-panel):not(.code-task-panel):not(.git-panel)');
   await runtime.waitFor();
   await runtime.locator('.runtime-command').fill('echo LF_DESKTOP_RUNTIME');
   await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:0,checkboxChecked:false}}});
@@ -474,6 +476,20 @@ try {
   await bundle.getByRole('button',{name:'恢复本次写入前快照',exact:true}).waitFor({state:'detached'});
   assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 42;');
   console.log('PASS: approved model bundle, explicit diff review, project write and conflict-safe session restore.');
+  const repair=code.locator('.repair-panel');
+  await writeFile(join(folder,'check.cjs'),`const fs=require('node:fs');if(!fs.readFileSync('src/components/demo.ts','utf8').includes('77')){console.error('Expected 77');process.exit(1)}console.log('BUILD_OK')`);
+  await repair.getByLabel('验证命令').fill('node check.cjs');
+  await allowDialog();await repair.getByText('开始验证与修复').click();
+  await repair.getByText('确认发送修复请求').waitFor();assert.equal(seen.length,8);
+  await repair.getByText('确认发送修复请求').click();
+  await repair.locator('.added').filter({hasText:'77'}).waitFor();
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;let left=2;dialog.showMessageBox=async()=>{if(!--left)dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+  await repair.getByText('应用修复并重新验证').click();
+  await repair.getByRole('status').filter({hasText:'验证通过'}).waitFor({timeout:15000});
+  assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 77;');
+  await allowDialog();await repair.getByText('撤销上一轮修复').click();await repair.getByText('已恢复',{exact:true}).waitFor();
+  assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 42;');
+  console.log('PASS: failing project check, approved repair, recheck and undo.');
   await code.locator('.file-tabs button').first().click();
   assert.equal(await code.locator('.source-editor').inputValue(),'const greeting = 2;');
   await nav("usage");
@@ -539,7 +555,7 @@ try {
     el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
   });
   await knowledge.locator('.doc-row').filter({hasText:'dragged.md'}).waitFor();
-  assert.equal(seen.length,8);
+  assert.equal(seen.length,9);
   console.log('PASS: library explicit persistence, reload, removal, text drop.');
   console.log(
     "PASS: 3-way compare, reported usage, catalog, drag/condition/plugin approvals, PDF/DOCX/XLSX/MD, reviewed draft, source diff/save, 8 locales.",

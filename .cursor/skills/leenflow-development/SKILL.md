@@ -18,6 +18,7 @@ description: >-
 
 ## 产品定位
 
+- 0.2.14 的编译修错复用 runtime / askFile / bundle 原有授权，最多三次修改，不能从模型答复中执行命令。
 - 0.2.13 的 LineDebug 接入单文件 Java、Python。设 LEENFLOW_VERIFY_LANGUAGES=1 且优先使用同一 JDK 的 java、javac、jdb 进行测试。
 - 0.2.12 起另有 TerminalService 交互终端，独立整会话审批，和 ProjectIndex 内存词法索引；均需撤销、停止与打包实测。
 - 0.2.11 起源文件上限在 shared/knowledge.ts 统一为 8 MiB，electron/source-file.ts 按字节检查；AI 输入、知识库和普通生成内容导出限额独立。默认 Monaco。
