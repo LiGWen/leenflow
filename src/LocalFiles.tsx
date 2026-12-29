@@ -8,6 +8,7 @@ import {
 const Editor = lazy(() => import("./CodeEditor"));
 import { FileAssistant } from "./FileAssistant";
 import { ProjectBrowser } from "./ProjectBrowser";
+import { formatSource } from './code-intelligence';
 import { DebugPanel } from './DebugPanel';
 import { RuntimePanel } from './RuntimePanel';
 import type { StudioProps } from "./ComparePage";
@@ -587,6 +588,7 @@ export function CodeWorkspace(props: Props) {
                 <label><input type="checkbox" disabled={busy} checked={auto} onChange={async e=>{if(!e.target.checked){automatic(false);return}try{if(await api.projectAccess(tree.id,'auto'))automatic(true)}catch(e){onError(e)}}}/>{L('自动保存','Auto-save')}</label>
                 <button disabled={busy} onClick={async()=>{try{if(changed&&!window.confirm(L('丢弃编辑并重新载入？','Discard changes and reload?')))return;const source=await api.openProjectFile(tree.id,file.entryId!);revise({...source,edited:source.text,snapshot:file.edited});reset();conflict(false)}catch(e){onError(e)}}}>{L('重新载入','Reload')}</button>
                 <button disabled={busy} onClick={()=>{try{const value=/\.json$/i.test(file.name)?JSON.stringify(JSON.parse(file.edited),null,2).replace(/\n/g,file.text.includes('\r\n')?'\r\n':'\n'):file.edited.replace(/[ \t]+(?=\r?$)/gm,'');edit(value,true)}catch(e){onError(e)}}}>{/\.json$/i.test(file.name)?L('格式化 JSON','Format JSON'):L('清理行尾空格','Trim trailing spaces')}</button>
+                <button disabled={busy} onClick={()=>void formatSource(file.edited,file.name).then(value=>edit(value,true)).catch(onError)}>{L('格式化代码','Format code')} · Ctrl+Shift+F</button>
                 <select value={split} aria-label={L('分屏','Split')} onChange={e=>side(e.target.value)}><option value="">{L('右侧对照','Split view')}</option>{files.filter(f=>f!==file&&f.entryId).map(f=><option key={f.entryId} value={f.entryId}>{f.relative}</option>)}</select>
               </div>
               {external&&<p role="alert">{L('磁盘文件已变化或不可用。请先另存修改，再重新载入。','File changed or unavailable. Save a copy and reload.')}</p>}
@@ -598,6 +600,8 @@ export function CodeWorkspace(props: Props) {
                 <Editor
                   key={JSON.stringify([file.group, file.name])}
                   name={file.name}
+                  path={file.relative??file.name}
+                  projectFiles={files.map(f=>({path:f.relative??f.name,text:f.edited}))}
                   value={file.edited}
                   disabled={busy}
                   onEdit={edit}

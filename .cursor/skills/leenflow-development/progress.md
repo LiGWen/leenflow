@@ -1,5 +1,10 @@
 # 灵流研发进度
 
+## 0.2.7 · 2026-12-29 · 本地代码智能
+
+- Monaco 接本地 JS/TS/JSON/HTML/CSS 语言 worker，已打开文件创建隔离虚拟 URI 模型，释放时销毁；不读磁盘、不装通用 LSP。`src/code-intelligence.ts` 固定 Prettier 插件和安全虚拟路径，编辑器快捷格式化及页面按钮。
+- 类型检查、构建通过；格式化和路径 2 项单测通过。桌面真实 TypeScript worker 用 `const broken: string = 123` 验证错误标记。发布范围预计 297 项通过、1 项可选语言环境测试跳过（工作区另有后续多文件 3 项）。本轮全套 `test:desktop`、独立输出 `dist:win`、`test:packaged` 通过，Windows 未签名包 138.9 MiB；无完整工程索引、Java/Python LSP 或 AI Tab。
+
 ## 0.2.6 · 2026-12-29 · Node 断点调试
 
 - 基于 `45f5429`；主进程启动可信 PATH 的独立 Node.js，使用本次随机回环 inspector 提供首行暂停、行断点、单步、局部变量、调用栈及停止。仅 JS，不包含 DAP / Java / Python / 条件断点或表达式执行。目录失效时终止调试。基础模块与临时项目真实调试、拒绝授权测试通过。

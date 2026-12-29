@@ -275,6 +275,10 @@ try {
   await code.locator('.monaco-host .view-lines').waitFor();
   await code.locator('.monaco-host .view-lines').click();
   await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('const broken: string = 123;');
+  await code.locator('.monaco-editor .squiggly-error').first().waitFor({timeout:15000});
+  console.log('PASS: local TypeScript worker reports a real type mismatch.');
+  await page.keyboard.press('Control+a');
   await page.keyboard.insertText('const scratch = 3;');
   await code.locator('.restore-snapshot:enabled').waitFor();
   await code.locator('.code-toggle').click();

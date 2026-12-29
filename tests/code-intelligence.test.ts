@@ -1,0 +1,3 @@
+import {it,expect} from 'vitest';import {formatSource,virtualPath} from '../src/code-intelligence';
+it('formats TypeScript and JSON locally without project config or plugins',async()=>{expect(await formatSource('const x:number=1','a.ts')).toBe('const x: number = 1;\n');expect(await formatSource('{"x":1}','a.json')).toBe('{ "x": 1 }\n');await expect(formatSource('x','a.java')).rejects.toThrow()});
+it('uses encoded virtual paths and rejects traversal or absolute inputs',()=>{expect(virtualPath('scope','src/a b.ts')).toBe('file:///leenflow/scope/src/a%20b.ts');for(const p of ['../a.ts','/a.ts','a/../b.ts','a\0.ts'])expect(()=>virtualPath('s',p)).toThrow()});
