@@ -4,6 +4,26 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {ProjectAccess} from '../electron/project-tree';
 import {ProjectEdit} from '../electron/project-edit';
+import {sourceLimit} from '../shared/knowledge';
+import {unlink} from 'node:fs/promises';
+it('reads and saves above 2 MB and checks the UTF-8 byte limit including BOM',async()=>{
+  const {e,path,tree,id}=await setup();
+  const text='文'.repeat(700000);
+  await writeFile(path,'\ufeff'+text);
+  const original=(await e.read(tree,id)).file;
+  expect(original.text.length).toBe(700000);e.grant(tree,'save');
+  const rev=await e.save(tree,id,original.revision,text+'x');
+  await expect(e.save(tree,id,rev,'x'.repeat(sourceLimit-2))).rejects.toThrow(/8 MiB/);
+  expect((await readFile(path,'utf8')).endsWith('x')).toBe(true);
+});
+it('distinguishes oversized files, invalid encodings, binary, missing files and closed folders',async()=>{
+  const {e,path,tree,id,p}=await setup();
+  for(const [data,pattern] of [[Buffer.alloc(sourceLimit+1),/8 MiB/],[Buffer.from([255,254,65,0]),/UTF-16/],[Buffer.from([195,40]),/有效的 UTF-8/],[Buffer.from([0]),/空字节/]] as const){
+    await writeFile(path,data);await expect(e.read(tree,id)).rejects.toThrow(pattern);
+  }
+  await unlink(path); await expect(e.read(tree,id)).rejects.toThrow(/移动或删除/);
+  p.close(); await expect(e.read(tree,id)).rejects.toThrow(/授权已失效/);
+});
 let root='';afterEach(async()=>{if(root)await rm(root,{recursive:true,force:true})});
 async function setup(){
   root=await mkdtemp(join(tmpdir(),'lf-edit-'));const path=join(root,'app.ts');

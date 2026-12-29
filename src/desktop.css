@@ -25,8 +25,9 @@
   border-color: var(--accent);
 }
 .monaco-host {
-  height: clamp(270px, 42vh, 600px);
-  margin: 14px 0;
+  height: clamp(350px, 56vh, 950px);
+  min-width: 0;
+  margin: 6px 0 10px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;

@@ -217,6 +217,8 @@ export interface LeenFlowAPI {
   checkRelease(): Promise<string|null>;
   compareModels(input: ComparisonInput): Promise<string[]>;
   importKnowledge(): Promise<import('./knowledge').KnowledgeDocument | null>;
+  exportSource(input: {name:string;content:string;hasBom?:boolean}): Promise<boolean>;
+  sourceStamp(tree:string,file:string): Promise<string>;
   importCodeFiles(): Promise<import('./knowledge').CodeFile[]>;
   chooseCodeProject(scope?:string,recentId?:string): Promise<import('./knowledge').ProjectTree | null>;
   recentCodeProjects(scope:string):Promise<{id:string;name:string}[]>;

@@ -10,7 +10,8 @@ import { FileAssistant } from "./FileAssistant";
 import { ProjectBrowser } from "./ProjectBrowser";
 import { GitPanel } from './GitPanel';
 import { CodeTaskPanel } from './CodeTaskPanel';
-import { formatSource } from './code-intelligence';
+import { sourceBytes, sourceLimit, sourceLimitLabel, largeSource } from '../shared/knowledge';
+import { formatSource, sourceLanguage } from './code-intelligence';
 import { DebugPanel } from './DebugPanel';
 import { RuntimePanel } from './RuntimePanel';
 import type { StudioProps } from "./ComparePage";
@@ -303,7 +304,11 @@ export function CodeWorkspace(props: Props) {
   const [approved, setApproved] = useState(false);
   const [question, setQuestion] = useState("");
   const [saved, setSaved] = useState(false);
-  const [enhanced, setEnhanced] = useState(false);
+  const [enhanced, setEnhanced] = useState(true);
+  const [fontSize, setFontSize] = useState(15);
+  const [wrap, setWrap] = useState(true);
+  const [focused, setFocused] = useState(false);
+  const formatToken = useRef(0);
   const [tree, projectTree] = useState<import('../shared/knowledge').ProjectTree>();
   const [auto,automatic]=useState(false);
   const [split,side]=useState('');
@@ -326,8 +331,14 @@ export function CodeWorkspace(props: Props) {
     for(const match of incoming){
       const i=list.findIndex(f=>f.entryId===match.entryId);
       if(i>=0&&list[i].text!==list[i].edited)throw Error('请先保存项目文件。');
-      const count=match.text.split(query).length-1;
-      if(match.text.length+count*(value.length-query.length)>2000000)throw Error('替换内容过长。');
+      const size=sourceBytes(match.text,match.hasBom);
+      const delta=sourceBytes(value)-sourceBytes(query);
+      if(delta>0){
+        let estimate=size;
+        for(let at=0;(at=match.text.indexOf(query,at))!==-1;at+=query.length){
+          if((estimate+=delta)>sourceLimit)throw Error(`替换结果超过 ${sourceLimitLabel}。`);
+        }
+      }
       const edited=match.text.replaceAll(query,()=>value);
       list[i<0?list.length:i]={...match,edited,snapshot:match.text};
     }
@@ -363,6 +374,7 @@ export function CodeWorkspace(props: Props) {
     [review, before, after],
   );
   function reset() {
+    formatToken.current++;
     setProposal(undefined);
     setReview(false);
     setApproved(false);
@@ -391,14 +403,20 @@ export function CodeWorkspace(props: Props) {
   }
   function edit(text: string, checkpoint = false) {
     reset();
-    if (text.length > (file.treeId ? 2000000 : 160000)) {
-      onError(s("errorFile"));
-      return;
+    if (text.length > sourceLimit || sourceBytes(text,file.hasBom) > sourceLimit || text.includes('\0')) {
+      onError(L(`编辑内容不能包含空字节，UTF-8 大小不能超过 ${sourceLimitLabel}。`,`No NUL bytes. UTF-8 limit: ${sourceLimitLabel}.`));
+      return false;
     }
-    revise({
-      edited: text,
-      snapshot: checkpoint ? file.edited : file.snapshot,
-    });
+    revise({ edited: text, snapshot: checkpoint ? file.edited : file.snapshot });
+    return true;
+  }
+  async function format(){
+    if(busy || !file) return;
+    const token=++formatToken.current;
+    try {
+      const value=await formatSource(file.edited,file.name);
+      if(token===formatToken.current && currentFiles.current.includes(file))edit(value,true);
+    } catch(error){onError(error)}
   }
   async function load() {
     if (!api || busy) return;
@@ -416,11 +434,11 @@ export function CodeWorkspace(props: Props) {
         new Set(next.map((f) => JSON.stringify([f.group, f.name]))).size !==
           next.length
       )
-        throw Error();
+        throw Error(L('文件已打开，或标签数超过 20 个。','Duplicate file or more than 20 tabs.'));
       select(latest.length);
       setFiles(next);
-    } catch {
-      onError(s("errorFile"));
+    } catch (error) {
+      onError(error);
     } finally {
       setBusy(false);
     }
@@ -429,8 +447,8 @@ export function CodeWorkspace(props: Props) {
     if (!api || busy || !approved || !review || !changed) return;
     setBusy(true);
     try {
-      const exported = await api.exportArtifact({
-        name: file.name,
+      const exported = await api.exportSource({
+        name: file.name, hasBom: file.hasBom,
         content: file.edited,
       });
       if (exported) revise({ exported: file.edited });
@@ -473,9 +491,16 @@ export function CodeWorkspace(props: Props) {
   },[files,auto,busy,projectDirty]);
   useEffect(()=>{
     conflict(false);if(!file?.treeId||!api)return;
-    let active=true;
-    const check=()=>{if(!panel.current?.getClientRects().length||saving.current)return;
-      void api.openProjectFile(file.treeId!,file.entryId!).then(f=>{if(active)conflict(f.revision!==file.revision)}).catch(()=>{if(active)conflict(true)});
+    let active=true,checking=false,stamp=file.stamp;
+    const check=async()=>{
+      if(!panel.current?.getClientRects().length||saving.current||checking)return;
+      checking=true;
+      try {
+        const next=await api.sourceStamp(file.treeId!,file.entryId!);
+        if(next===stamp){if(active)conflict(false);return}
+        const disk=await api.openProjectFile(file.treeId!,file.entryId!);
+        if(active){conflict(disk.revision!==file.revision);if(disk.revision===file.revision)stamp=disk.stamp}
+      }catch{if(active)conflict(true)}finally{checking=false}
     };
     const timer=setInterval(check,5000);window.addEventListener('focus',check);
     return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',check)};
@@ -486,12 +511,12 @@ export function CodeWorkspace(props: Props) {
       <PageHead
         locale={locale}
         code
-        info={`UTF-8 · ${tree?'2 MB':'160 KB'}  /  ${files.length} / 20`}
+        info={`UTF-8 · ≤ ${sourceLimitLabel}  /  ${files.length} / 20`}
         onImport={load}
         disabled={busy || files.length >= 20}
       />
-      <div className="code-layout">
-        <aside>
+      <div className={`code-layout${focused&&file?' editor-focused':''}`}>
+        <aside hidden={!!file&&focused}>
           <ProjectBrowser
             tree={tree} setTree={switchTree} dirty={projectDirty} scope={JSON.stringify([props.workspaceId,props.projectId])} onMatches={stageMatches}
             locale={locale}
@@ -523,7 +548,7 @@ export function CodeWorkspace(props: Props) {
           ))}
         </aside>
         {file ? (
-          <div className="studio-sheet">
+          <div className="studio-sheet editor-sheet">
             <div className="file-tabs">
               {files.map((f, i) => (
                 <button
@@ -538,7 +563,13 @@ export function CodeWorkspace(props: Props) {
                 </button>
               ))}
             </div>
-            <div className="studio-row">
+            <div className="studio-row editor-controls">
+              <button aria-pressed={focused} onClick={()=>setFocused(!focused)}>{focused?L('显示目录','Show tree'):L('隐藏目录','Hide tree')}</button>
+              <select aria-label={L('编辑器字号','Editor font size')} value={fontSize} onChange={e=>setFontSize(Number(e.target.value))}>
+                {[13,14,15,16,18,20,22].map(n=><option key={n} value={n}>{n} px</option>)}
+              </select>
+              <button aria-pressed={wrap && file.edited.length<=largeSource} disabled={file.edited.length>largeSource} onClick={()=>setWrap(!wrap)}>{L('自动换行','Wrap lines')}</button>
+              <button disabled={busy||file.edited.length>500000} title="Ctrl/Cmd + Shift + F" onClick={()=>void format()}>{L('格式化代码','Format code')}</button>
               <button
                 aria-pressed={enhanced}
                 className="code-toggle"
@@ -589,13 +620,16 @@ export function CodeWorkspace(props: Props) {
                 <button disabled={!projectDirty||busy} onClick={()=>void commitFiles(true)}>{L('全部保存','Save all')}</button>
                 <label><input type="checkbox" disabled={busy} checked={auto} onChange={async e=>{if(!e.target.checked){automatic(false);return}try{if(await api.projectAccess(tree.id,'auto'))automatic(true)}catch(e){onError(e)}}}/>{L('自动保存','Auto-save')}</label>
                 <button disabled={busy} onClick={async()=>{try{if(changed&&!window.confirm(L('丢弃编辑并重新载入？','Discard changes and reload?')))return;const source=await api.openProjectFile(tree.id,file.entryId!);revise({...source,edited:source.text,snapshot:file.edited});reset();conflict(false)}catch(e){onError(e)}}}>{L('重新载入','Reload')}</button>
-                <button disabled={busy} onClick={()=>{try{const value=/\.json$/i.test(file.name)?JSON.stringify(JSON.parse(file.edited),null,2).replace(/\n/g,file.text.includes('\r\n')?'\r\n':'\n'):file.edited.replace(/[ \t]+(?=\r?$)/gm,'');edit(value,true)}catch(e){onError(e)}}}>{/\.json$/i.test(file.name)?L('格式化 JSON','Format JSON'):L('清理行尾空格','Trim trailing spaces')}</button>
-                <button disabled={busy} onClick={()=>void formatSource(file.edited,file.name).then(value=>edit(value,true)).catch(onError)}>{L('格式化代码','Format code')} · Ctrl+Shift+F</button>
+                <button disabled={busy||file.edited.length>500000} onClick={()=>edit(file.edited.replace(/[ \t]+(?=\r?$)/gm,''),true)}>{L('清理行尾空格','Trim trailing spaces')}</button>
                 <select value={split} aria-label={L('分屏','Split')} onChange={e=>side(e.target.value)}><option value="">{L('右侧对照','Split view')}</option>{files.filter(f=>f!==file&&f.entryId).map(f=><option key={f.entryId} value={f.entryId}>{f.relative}</option>)}</select>
               </div>
               {external&&<p role="alert">{L('磁盘文件已变化或不可用。请先另存修改，再重新载入。','File changed or unavailable. Save a copy and reload.')}</p>}
-              <small>{file.relative} · {new TextEncoder().encode(file.edited).length} B</small>
             </>}
+            <div className="editor-status">
+              <span title={file.relative??file.name}>{file.relative??file.name}</span>
+              <span>{file.edited.length>largeSource?L('大文件 · 纯文本','Large file · plain text'):enhanced?sourceLanguage(file.name):s('plain')}</span>
+              <span>UTF-8{file.hasBom?' BOM':''} · {file.edited.includes('\r\n')?'CRLF':'LF'}</span>
+            </div>
             <div className={secondary?'editor-pair':''}>
             {enhanced ? (
               <Suspense fallback={<p>{t("loading")}</p>}>
@@ -606,6 +640,7 @@ export function CodeWorkspace(props: Props) {
                   projectFiles={files.map(f=>({path:f.relative??f.name,text:f.edited}))}
                   value={file.edited}
                   disabled={busy}
+                  fontSize={fontSize} wrap={wrap} onFormat={format}
                   onEdit={edit}
                 />
               </Suspense>
@@ -615,7 +650,7 @@ export function CodeWorkspace(props: Props) {
                 aria-label={file.name}
                 spellCheck={false}
                 disabled={busy}
-                maxLength={file.treeId ? 2000000 : 160000}
+                style={{fontSize,whiteSpace: wrap&&file.edited.length<=largeSource?'pre-wrap':'pre'}}
                 value={file.edited}
                 onChange={(e) =>
                   edit(

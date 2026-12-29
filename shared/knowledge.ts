@@ -1,5 +1,10 @@
-export const sourceLimit = 2_000_000;
-export const codeExtensions = 'ts tsx js jsx mjs cjs vue html css scss py java kt go rs cpp h c cs php rb swift sql md txt json xml yaml yml liquid gradle kts properties toml cfg ini conf sh ps1 bat cmd cc cxx hpp csproj sln fs cshtml dart lua r scala groovy svelte less graphql proto csv mod sum cmake'.split(' ');
+export const sourceLimit = 8 * 1024 * 1024;
+export const sourceLimitLabel = `${sourceLimit / 1024 / 1024} MiB`;
+export const largeSource = 2_000_000;
+export function sourceBytes(text: string, bom = false) {
+  return new TextEncoder().encode(text).length + (bom ? 3 : 0);
+}
+export const codeExtensions = 'ts tsx js jsx mjs cjs vue html css scss py java kt go rs cpp h c cs php rb swift sql md txt json jsonc xml yaml yml liquid gradle kts properties toml cfg ini conf config props targets sh ps1 bat cmd cc cxx hpp csproj sln fs cshtml dart lua r scala groovy svelte less graphql proto csv mod sum cmake'.split(' ');
 export type EntryChange = {action:'new'|'mkdir'|'move'|'copy'|'trash'; from?:string; to?:string};
 export interface ProjectTree {
   directories?:string[];
@@ -16,6 +21,8 @@ export interface CodeFile {
   treeId?: string;
   relative?: string;
   revision?: string;
+  hasBom?: boolean;
+  stamp?: string;
 }
 
 // Query segmentation is local; only the excerpts the user reviews may leave the app.

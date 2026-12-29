@@ -3,7 +3,9 @@ import {basename,dirname,extname} from 'node:path';
 import {lstat,open} from 'node:fs/promises';
 import { maxText,type KnowledgeDocument,type CodeFile } from '../shared/knowledge';
 import {parseOffice} from './office';
-import { codeExtensions as sources } from '../shared/knowledge';
+import { codeExtensions as sources, sourceLimit } from '../shared/knowledge';
+import {readSourceBytes,SourceError} from './source-file';
+import {sourceName} from './project-tree';
 const docs=['txt','md','csv','pdf','docx','xlsx'];
 const decode=(bytes:Buffer)=>{const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(text.includes('\0'))throw Error();return text;};
 async function selectedFile(path:string,extensions:string[],limit:number){
@@ -18,18 +20,24 @@ async function selectedFile(path:string,extensions:string[],limit:number){
  }finally{await file.close();}
 }
 export async function readSource(path:string,group:string):Promise<CodeFile>{
- const {name,bytes}=await selectedFile(path,sources,160000);
- return {name,group,text:decode(bytes)};
+ const name=basename(path);
+ if(!sourceName(name))throw new SourceError('此文件名或类型不支持。已排除隐藏文件和敏感配置。');
+ const {text,hasBom}=await readSourceBytes(path);
+ return {name,group,text,hasBom};
 }
 export async function importCodeFiles(win:BrowserWindow):Promise<CodeFile[]>{
- const result=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:'Source · UTF-8',extensions:sources}]});
+ const result=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:'Source · UTF-8',extensions:sources},{name:'All files',extensions:['*']}]});
  if(result.canceled)return [];
  if(result.filePaths.length>20)throw Error('一次最多选择 20 个源文件。');
- try{
-   const files:CodeFile[]=[];
-   for(const path of result.filePaths){const {name,bytes}=await selectedFile(path,sources,160000);files.push({name,group:basename(dirname(path)),text:decode(bytes)});}
-   return files;
- }catch{throw Error('请选择 160 KB 以内的常规 UTF-8 源文件，不支持链接、隐藏文件或凭据配置。');}
+ const files:CodeFile[]=[];
+ let total=0;
+ for(const path of result.filePaths){
+   const file=await readSource(path,basename(dirname(path)));
+   total+=Buffer.byteLength(file.text);
+   if(total>4*sourceLimit)throw new SourceError('一次导入的总大小限 32 MiB，请分批打开。');
+   files.push(file);
+ }
+ return files;
 }
 export async function importKnowledge(win:BrowserWindow):Promise<KnowledgeDocument|null>{
  const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Documents',extensions:docs}]});

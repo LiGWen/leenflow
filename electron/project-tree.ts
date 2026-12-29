@@ -16,7 +16,8 @@ const ignored = new Set([
   "venv",
   "out",
 ]);
-import {codeExtensions, sourceLimit} from '../shared/knowledge';
+import {codeExtensions} from '../shared/knowledge';
+import {checkSize, SourceError} from './source-file';
 const sources = new Set(codeExtensions);
 export function safePart(name:string) {
   return !!name && name.length<=180 && !name.startsWith('.') && !/[. ]$|[<>:"|?*\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(name) &&
@@ -105,19 +106,15 @@ export class ProjectAccess {
     const grant = this.current;
     const parts = grant?.entries.get(id);
     if (!grant || grant.id !== treeId || !parts)
-      throw Error("Invalid selection");
+      throw new SourceError('目录授权已失效，请重新打开项目或刷新目录。');
     const path = join(grant.root, ...parts);
     const stat = await lstat(path);
-    if (
-      !stat.isFile() ||
-      stat.nlink !== 1 ||
-      stat.size > sourceLimit ||
-      (await realpath(path)) !== path ||
-      grant !== this.current
-    )
-      throw Error("Invalid file");
+    if (!stat.isFile() || stat.nlink !== 1 || (await realpath(path)) !== path)
+      throw new SourceError('仅能打开项目内的普通文件，不支持链接。');
+    if (grant !== this.current) throw new SourceError('目录授权已失效，请重新打开项目。');
+    checkSize(stat.size);
     return {
-      path,
+      path, stamp: `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`,
       group: [basename(grant.root), ...parts.slice(0, -1)].join("/"),
     };
   }

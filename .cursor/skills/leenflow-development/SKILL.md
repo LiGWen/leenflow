@@ -18,6 +18,7 @@ description: >-
 
 ## 产品定位
 
+- 0.2.11 起源文件上限在 shared/knowledge.ts 统一为 8 MiB，electron/source-file.ts 按字节检查；AI 输入、知识库和普通生成内容导出限额独立。默认 Monaco。
 - 0.2.3–0.2.9 编程能力实际范围及限制以 `docs/ide.md` 为准，不能按旧聊天规划认定全部完成。`electron/runtime.ts` 是逐次原生授权、非 PTY、非沙箱命令；`debug.ts` 仅 Node JavaScript inspector；`CodeEditor.tsx` 本地 worker 不是通用 LSP；`code-bundle.ts` 仅审核现存文件且非事务；`git.ts` 仅受限本地操作。Mac 托管任务可能因容量取消，逐标签重试失败项，不移动标签。
 
 - 中文名「灵流」，英文名 `LeenFlow`，面向普通用户和程序员的多模型 AI 桌面工作台。

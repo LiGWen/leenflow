@@ -2,9 +2,9 @@ import {createHash,randomUUID} from 'node:crypto';
 import {lstat,realpath,open,rename,unlink,mkdir,copyFile,constants} from 'node:fs/promises';
 import {join,dirname,basename,relative} from 'node:path';
 import {ProjectAccess,sourceName,safePart} from './project-tree';
-import {sourceLimit,type EntryChange} from '../shared/knowledge';
+import {type EntryChange} from '../shared/knowledge';
 const hash=(b:Buffer)=>createHash('sha256').update(b).digest('hex');
-const bom=Buffer.from([239,187,191]);
+import {bom,checkSize,readSourceBytes,readableError,SourceError} from './source-file';
 export class ProjectEdit {
   private busy=false;
   private rights=new Set<string>();
@@ -18,29 +18,25 @@ export class ProjectEdit {
   grant(tree:string,kind:string){this.project.directory(tree);this.rights.add(tree+':'+kind);this.record('授权',kind)}
   private check(tree:string,kind:string){this.project.directory(tree);if(!this.rights.has(tree+':'+kind))throw Error('本次目录未授权此操作。')}
   async read(tree:string,id:string){
-    const {path,group}=await this.project.resolve(tree,id);
-    const handle=await open(path,'r');
     try {
-      const info=await handle.stat();
-      if(!info.isFile()||info.nlink!==1||info.size>sourceLimit)throw Error('文件过大或类型不支持。');
-      const bytes=Buffer.alloc(info.size);let at=0;
-      while(at<bytes.length){const r=await handle.read(bytes,at,bytes.length-at,at);if(!r.bytesRead)throw Error('文件读取时发生变化。');at+=r.bytesRead;}
-      const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
-      if(text.includes('\0'))throw Error('非文本文件。');
-      await this.project.resolve(tree,id);
-      return {path,mode:info.mode&0o777,hasBom:bytes.subarray(0,3).equals(bom),file:{text,name:basename(path),group,revision:hash(bytes),treeId:tree,entryId:id,relative:relative(this.project.directory(tree),path).split('\\').join('/')}};
-    } finally {await handle.close()}
+      const {path,group}=await this.project.resolve(tree,id);
+      const {bytes,text,mode,hasBom,stamp}=await readSourceBytes(path);
+      if ((await this.project.resolve(tree,id)).stamp !== stamp) throw new SourceError('文件在读取期间发生变化，请重新打开。');
+      return {path,mode,hasBom,file:{text,stamp,hasBom,name:basename(path),group,revision:hash(bytes),treeId:tree,entryId:id,relative:relative(this.project.directory(tree),path).split('\\').join('/')}};
+    } catch(error) {throw readableError(error)}
   }
   async save(tree:string,id:string,revision:string,text:string,auto=false){
     const kind=auto?'auto':'save';this.check(tree,kind);
-    if(this.busy||typeof text!=='string'||text.includes('\0')||Buffer.byteLength(text)>sourceLimit)throw Error('写入忙或内容超过 2 MB。');
+    if(this.busy)throw Error('正在写入其他文件，请稍后重试。');
+    if(typeof text!=='string'||text.includes('\0'))throw Error('源文件内容无效。');
+    checkSize(Buffer.byteLength(text));
     this.busy=true;
     try {
       const {file,path,mode,hasBom}=await this.read(tree,id);
       const conflict=()=>Error('磁盘内容已改变，已阻止覆盖。请先另存或重新载入。');
       if(file.revision!==revision)throw conflict();
       const bytes=Buffer.concat([hasBom?bom:Buffer.alloc(0),Buffer.from(text)]);
-      if(bytes.length>sourceLimit)throw Error('文件超过 2 MB。');
+      checkSize(bytes.length);
       const tmp=join(dirname(path),`.leenflow-${randomUUID()}.tmp`);
       const out=await open(tmp,'wx',mode);
       try {

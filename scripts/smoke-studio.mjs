@@ -270,8 +270,27 @@ try {
   assert.doesNotMatch(await prompt.inputValue(), /Bookstore Word/);
   assert.equal(seen.length, 5);
   await nav("code");
+  const code = page.locator('.code-page');
+  await pick('server.properties','# 本地开发配置\nserver.port=8080\nspring.application.name=灵流\nlogging.level.root=INFO\nfeature.enabled=true\n');
+  const configHost=code.locator('.monaco-host[data-language=properties]');
+  await configHost.locator('.view-line').first().waitFor();
+  await page.waitForFunction(()=>new Set([...document.querySelectorAll('.monaco-host .view-line span[class]')].map(e=>getComputedStyle(e).color)).size>=3);
+  await code.getByLabel('编辑器字号').selectOption('16');
+  await button('隐藏目录').click();
+  for(const width of [940,1024,1440]){
+    await page.setViewportSize({width,height:810});
+    assert.ok(await code.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await shot(`editor-${width}`);
+  }
+  await button('显示目录').click();
+  await code.locator('.editor-controls .icon-button').click();
+  await pick('large.txt','abcde\n'.repeat(334000));
+  await code.locator('.editor-status').filter({hasText:'大文件'}).waitFor();
+  await code.locator('.editor-controls .icon-button').click();
+  await page.setViewportSize({width:1024,height:800});
   await pick("hello.ts", "const greeting = 1;");
-  const code = page.locator(".code-page");
+  await code.locator('.monaco-host[data-language=typescript] .view-lines').waitFor();
+  await code.locator('.code-toggle').click();
   await code.locator(".source-editor").fill("const greeting = 2;");
   await code.locator('.take-snapshot').click();
   await code.locator('.code-toggle').click();

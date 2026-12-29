@@ -1,5 +1,10 @@
 # 灵流研发进度
 
+## 0.2.11 · 2026-12-29 · 编辑器与源文件
+
+- 基线 5e2f5c2。默认 Monaco、配置高亮、字号与换行、YAML 格式化、统一 8 MiB 源文件和细分错误。保存前仍完整校验，轮询先比较元数据。代码另存走独立原生窗口，普通生成内容导出限额不变。
+- npm test 304 通过，1 可选跳过；类型、构建、完整 test:desktop、Windows 独立目录 dist:win、test:packaged、smoke-studio.mjs --packaged 均通过。临时配置验证 properties 多色高亮、三种宽度、大文件、TS 诊断与保存。Mac 分发另查。
+
 ## 0.2.10 · 2026-12-29 · 许可及分发验收
 
 - 为避免改写 v0.2.9 标签，将许可证和最终文档改动独立发版。固定 Prettier LICENSE 纳入 extraResources，打包态验证许可证存在，README 明确运行工作台与编译工程对语言环境的不同要求。

@@ -15,6 +15,7 @@ import { LeisureBrowser } from './leisure-browser';
 import { checkRelease } from './releases';
 import { desktopText } from '../shared/desktop';
 import { validateArtifact } from "./artifacts";
+import {checkSize} from './source-file';
 import { ProjectEdit } from './project-edit';
 import { GitService } from './git';
 import { CodeBundle } from './code-bundle';
@@ -180,6 +181,16 @@ async function initialize(): Promise<void> {
     try { return await action(mainWindow); } finally { importing = false; }
   };
   handle('knowledge:import', () => withPicker(importKnowledge));
+  handle('code:export', input=>withPicker(async win=>{
+    const {name} = validateArtifact({name:input?.name,content:''});
+    if(typeof input.content!=='string'||input.content.includes('\0'))throw Error('源文件内容无效。');
+    const content=(input.hasBom===true?'\ufeff':'')+input.content;
+    checkSize(Buffer.byteLength(content));
+    const result=await dialog.showSaveDialog(win,{title:'源文件另存为 / Save source as',defaultPath:name});
+    if(result.canceled||!result.filePath)return false;
+    await writeFile(result.filePath,content,{encoding:'utf8',flush:true});
+    return true;
+  }));
   handle('code:import', () => withPicker(importCodeFiles));
   const project=new ProjectAccess();
   const edit=new ProjectEdit(project);
@@ -233,9 +244,10 @@ async function initialize(): Promise<void> {
   }));
   handle('code:cancel-scan',()=>{scan?.abort();edit.cancel()});
   handle('code:close',tree=>{const key=id(tree);runtime.dispose(key);debuggerService.dispose(key);bundle.dispose(key);git.dispose();project.close(key)});
-  handle('code:open',async(tree,file)=>{
-    try{return (await edit.read(id(tree),id(file))).file}
-    catch{throw Error('请选择 2 MB 以内的常规 UTF-8 源文件，或刷新目录。')}
+  handle('code:open',async(tree,file)=>(await edit.read(id(tree),id(file))).file);
+  handle('code:stamp',async(tree,file)=>{
+    try {return (await project.resolve(id(tree),id(file))).stamp}
+    catch {throw Error('文件已变化或不可访问。')}
   });
   const refresh=async(tree:string)=>{
     runtime.dispose(tree);debuggerService.dispose(tree);bundle.dispose(tree);git.dispose();
