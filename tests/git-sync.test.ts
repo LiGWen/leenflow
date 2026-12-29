@@ -19,6 +19,7 @@ it('pushes, pulls, blocks dirty pulls, resolves and aborts real merges with loca
   expect(await g.sync(tree,{kind:'pull'})).toBe('pulled');expect(await readFile(join(root,'demo.ts'),'utf8')).toMatch(/second/);
   await commit(root,'ours');await commit(other,'theirs');git(other,'push','-q');
   expect(await g.sync(tree,{kind:'pull'})).toBe('conflict');const f=(await g.status(tree))!.files[0];expect(conflicted(f.index,f.worktree)).toBe(true);
+  await expect(g.sync(tree,{kind:'resolved',path:'demo.ts'})).rejects.toThrow(/标记/);
   const pair=await g.compare(tree,'demo.ts');expect(pair?.ours?.trim()).toBe('ours');expect(pair?.theirs?.trim()).toBe('theirs');
   await expect(g.compare(tree,'../demo.ts')).rejects.toThrow();
   expect(await g.sync(tree,{kind:'abort'})).toBe('aborted');expect(await g.sync(tree,{kind:'pull'})).toBe('conflict');

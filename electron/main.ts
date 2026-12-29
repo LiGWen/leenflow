@@ -237,7 +237,11 @@ async function initialize(): Promise<void> {
   });
   handle('git:status',tree=>git.status(id(tree)));
   handle('git:diff',(tree,path,staged)=>git.diff(id(tree),path,staged===true));
-  handle('git:action',(tree,input)=>git.action(id(tree),input));
+  handle('git:action',async(tree,input)=>{
+    const key=id(tree);
+    try{const done=await git.action(key,input);edit.event(key,'Git',done?input.kind:'已取消');return done}
+    catch(error){try{edit.event(key,'Git','本地操作失败或中止')}catch{}throw error}
+  });
   app.on('will-quit', () => {terminal.dispose();index.dispose();runtime.dispose();debuggerService.dispose();bundle.dispose();git.dispose()});
   handle('runtime:shells', tree => runtime.shells(id(tree)));
   handle('runtime:environments', tree => runtime.environments(id(tree)));

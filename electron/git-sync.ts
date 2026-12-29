@@ -1,3 +1,4 @@
+import {readSourceBytes} from './source-file';
 import {isAbsolute,join} from 'node:path';
 import {lstat,realpath} from 'node:fs/promises';
 import type {Approval} from './runtime';
@@ -80,6 +81,10 @@ export async function syncGit(root:string,run:Run,approve:Approval,input:SyncAct
   const {ids,signature}=await stages(run,path);
   const dest=join(root,path),info=await lstat(dest);
   if(!info.isFile()||info.nlink!==1||await realpath(dest)!==dest)throw Error('文件类型不可用。');
+  if(input.kind==='resolved'){
+   const {text}=await readSourceBytes(dest);
+   if(/^(?:<{7}|>{7}|\|{7})(?: |\r?$)/m.test(text))throw Error('还有冲突标记，请先在编辑器解决并保存。');
+  }
   return {signature:`${signature}:${info.ino}:${info.size}:${info.ctimeMs}:${info.mtimeMs}`,remove:input.kind==='ours'?!ids[2]:input.kind==='theirs'?!ids[3]:false};
  };
  const before=await validate();

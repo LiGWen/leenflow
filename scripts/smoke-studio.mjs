@@ -409,8 +409,13 @@ try {
   const gitPanel=code.locator('.git-panel');
   await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
   await gitPanel.getByRole('button',{name:'读取 / 刷新 Git 状态',exact:true}).click();
-  await gitPanel.locator('li').filter({hasText:'src/'}).waitFor();
-  console.log('PASS: approved native Git status in a disposable repository.');
+  const tracked=gitPanel.locator('li').filter({hasText:'src/components/demo.ts'});
+  await tracked.waitFor();
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;let left=2;dialog.showMessageBox=async()=>{if(!--left)dialog.showMessageBox=original;return {response:1}}});
+  await tracked.getByRole('button',{name:'暂存此文件',exact:true}).click();
+  await tracked.getByRole('button',{name:'取消暂存',exact:true}).waitFor();
+  assert.equal(execFileSync('git',['diff','--cached','--name-only'],{cwd:folder,encoding:'utf8'}).trim(),'src/components/demo.ts');
+  console.log('PASS: approved Git status and single source staging in a disposable repository.');
   const debug=code.locator('.debug-panel');
   await debug.locator('select').selectOption({label:'src/components/debug.js'});
   await debug.locator('input').fill('2');
@@ -509,7 +514,9 @@ try {
   const syncAction=async(name,expected)=>{
     await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;let left=2;dialog.showMessageBox=async()=>{if(!--left)dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
     await gitPanel.getByRole('button',{name,exact:true}).click();
-    await gitPanel.locator('[role=status]').filter({hasText:expected}).waitFor({timeout:15000});
+    await gitPanel.locator('[role=status]').filter({hasText:expected}).waitFor({timeout:20000}).catch(async error=>{
+      console.log('Git fixture status:',gitFixture(folder,'status','--porcelain'),await gitPanel.locator('[role=status]').allTextContents(),await page.locator('[role=alert],.toast').allTextContents());throw error;
+    });
     await gitPanel.locator('button:enabled').filter({hasText:'读取 / 刷新 Git 状态'}).waitFor();
   };
   await syncAction('推送当前分支','已推送');gitFixture(profile,'clone','-q',remote,clone);
@@ -521,7 +528,13 @@ try {
   await gitPanel.getByRole('button',{name:'并排对比双方'}).click();
   await gitPanel.locator('pre').filter({hasText:"console.log('ours')"}).waitFor();
   await gitPanel.locator('pre').filter({hasText:"console.log('theirs')"}).waitFor();
-  await syncAction('保留传入整份文件','已暂存解决结果');
+  await gitPanel.getByRole('button',{name:'打开冲突编辑器'}).click();
+  const conflict=code.locator('.conflict-editor');
+  await conflict.getByRole('button',{name:'采用传入块'}).click();
+  assert.match(await readFile(join(nested,'debug.js'),'utf8'),/<<<<<<< HEAD/);
+  await code.locator('[data-save-source]').click();
+  await code.locator('[data-save-source]:disabled').waitFor();
+  await syncAction('已手动解决并保存，暂存','已暂存解决结果');
   assert.match(await readFile(join(nested,'debug.js'),'utf8'),/theirs/);
   console.log('PASS: Git push, conflicting pull and resolve incoming file in disposable repos.');
   await code.locator('.file-tabs button').first().click();

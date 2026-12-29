@@ -18,6 +18,7 @@ description: >-
 
 ## 产品定位
 
+- 0.2.17 的 ConflictEditor 只改内存，保存、暂存与提交分别授权。常规暂存仅接受单个普通源文件，检查过滤器、冲突标记和审批前后摘要。
 - 0.2.16 的 SemanticIndex 在独立线程使用 TypeScript 编译器，只读授权快照，electron/semantic-worker.cjs 和 typescript 均需解包。不可加载项目插件或使用真实文件系统作为编译器宿主。
 - 0.2.15 的 Git 同步仅支持 origin 同名分支，无凭据 HTTPS 或受信本机目录。macOS 安装依赖时通过 scripts/prepare-pty.mjs 修复 spawn-helper 权限，打包回归需实际启动 Bash。
 - 0.2.14 的编译修错复用 runtime / askFile / bundle 原有授权，最多三次修改，不能从模型答复中执行命令。

@@ -1,5 +1,8 @@
 import {spawn} from 'node:child_process';import {access,constants,lstat,realpath,readFile} from 'node:fs/promises';import {join,delimiter,isAbsolute,relative,sep} from 'node:path';
 import {cleanEnv,terminate,type Approval} from './runtime';import type {GitStatus} from '../shared/git';
+import {sourceName,safePart} from './project-tree';
+import {readSourceBytes} from './source-file';
+import {createHash} from 'node:crypto';
 import {syncGit,previewConflict} from './git-sync';
 import type {SyncAction,SyncResult} from '../shared/git-sync';
 export class GitService{
@@ -47,17 +50,34 @@ export class GitService{
   });
  }
  private path(path:string){if(typeof path!=='string'||!path||path.length>1000||isAbsolute(path)||path.split(/[\\/]/).some(p=>!p||p==='.'||p==='..'||p.toLowerCase()==='.git')||/[\x00-\x1f]/.test(path))throw Error('无效 Git 路径。');return path}
- async status(tree:string):Promise<GitStatus|null>{if(!await this.approve('读取 Git 状态 / Read Git status','读取当前仓库文件名、分支与最近提交，不发送到模型。\nRead changed filenames, branch and recent commits locally.\n'+this.project.directory(tree)))return null;const raw=await this.run(tree,['status','--porcelain=v1','-z','--untracked-files=normal']);const entries=raw.split('\0');const files=[];for(let i=0;i<entries.length;i++){const s=entries[i];if(!s)continue;const index=s[0],worktree=s[1],path=s.slice(3);if(index==='R'||index==='C'||worktree==='R'||worktree==='C')i++;files.push({path,index,worktree});if(files.length>=1000)break}const branch=(await this.run(tree,['symbolic-ref','--quiet','--short','HEAD']).catch(()=>'(detached)')).trim();const history=(await this.run(tree,['log','-10','--format=%h %s','--no-show-signature']).catch(()=>'')).trim().split('\n').filter(Boolean);return {branch,files,history}}
+ async status(tree:string):Promise<GitStatus|null>{if(!await this.approve('读取 Git 状态 / Read Git status','读取当前仓库文件名、分支与最近提交，不发送到模型。\nRead changed filenames, branch and recent commits locally.\n'+this.project.directory(tree)))return null;const raw=await this.run(tree,['status','--porcelain=v1','-z','--untracked-files=all']);const entries=raw.split('\0');const files=[];for(let i=0;i<entries.length;i++){const s=entries[i];if(!s)continue;const index=s[0],worktree=s[1],path=s.slice(3);if(index==='R'||index==='C'||worktree==='R'||worktree==='C')i++;files.push({path,index,worktree});if(files.length>=1000)break}const branch=(await this.run(tree,['symbolic-ref','--quiet','--short','HEAD']).catch(()=>'(detached)')).trim();const history=(await this.run(tree,['log','-10','--format=%h %s','--no-show-signature']).catch(()=>'')).trim().split('\n').filter(Boolean);return {branch,files,history}}
  async diff(tree:string,path:string,staged=false){this.path(path);return this.run(tree,['diff','--no-ext-diff','--no-textconv','--no-renames',...(staged?['--cached']:[]),'--',path])}
+ private async stageDigest(tree:string,path:string){
+  const parts=path.split('/');
+  if(!parts.every(safePart)||!sourceName(parts.at(-1)!))throw Error('只支持逐个暂存常规项目源文件。');
+  const dest=join(this.project.directory(tree),...parts);
+  if(await realpath(dest)!==dest)throw Error('不支持链接文件。');
+  const {bytes,text}=await readSourceBytes(dest);
+  if(/^(?:<{7}|>{7}|\|{7})(?: |\r?$)/m.test(text))throw Error('还有冲突标记，请先解决。');
+  const attrs=await this.run(tree,['check-attr','-z','filter','--',path]);
+  if(attrs!==`${path}\0filter\0unspecified\0`&&attrs!==`${path}\0filter\0unset\0`)throw Error('此文件使用 Git 过滤器，不能在面板中暂存。');
+  if(await this.run(tree,['ls-files','-u','-z','--',path]))throw Error('请使用冲突处理按钮。');
+  return createHash('sha256').update(bytes).digest('hex');
+ }
  async action(tree:string,input:{kind:string;paths?:string[];message?:string;name?:string}){
   if(this.busy||!input||typeof input!=='object')throw Error('Git 操作忙。');this.busy=true;
   try{
-   const {root}=await this.context(tree);const generation=this.generation;const kind=input.kind;let args:string[];let paths:string[]=[];
+   const generation=this.generation;const {root}=await this.context(tree);if(generation!==this.generation)throw Error('操作已取消。');const kind=input.kind;let args:string[];let paths:string[]=[];
    if(kind==='stage'||kind==='unstage'){
     if(!Array.isArray(input.paths)||!input.paths.length||input.paths.length>100)throw Error('请选择 1–100 个路径。');paths=input.paths.map(p=>this.path(p));
-    // `git add` can execute repository clean filters; refuse staging instead of silently running them.
-    if(kind==='stage')throw Error('安全预览暂不提供暂存：Git clean 过滤器可能执行仓库代码，请在已授权命令面板操作。');
-    args=['reset','--quiet','HEAD','--',...paths];
+    if(kind==='stage'){
+     if(paths.length!==1)throw Error('请逐个暂存文件。');
+     const before=await this.stageDigest(tree,paths[0]);
+     if(!await this.approve('暂存源文件 / Stage file',`${root}\n${paths[0]}\n用此文件当前磁盘内容替换暂存版本，不提交、不推送。`))return false;
+     if(generation!==this.generation||await this.stageDigest(tree,paths[0])!==before||generation!==this.generation)throw Error('文件或授权已变化，请重试。');
+     await this.run(tree,['add','--',paths[0]]);return true;
+    }
+    args=['reset','--quiet','--',...paths];
    }else if(kind==='commit'){
     if(typeof input.message!=='string'||!input.message.trim()||input.message.length>2000||/[\x00-\x08\x0b-\x1f]/.test(input.message))throw Error('提交说明无效。');
     args=['-c','user.name=LeenFlow User','-c','user.email=leenflow@localhost','commit','--no-verify','--no-gpg-sign','-m',input.message];

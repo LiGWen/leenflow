@@ -11,6 +11,7 @@ import { FileAssistant } from "./FileAssistant";
 import {RepairPanel} from './RepairPanel';
 import {IndexPanel} from './IndexPanel';
 import { ProjectBrowser } from "./ProjectBrowser";
+import { ConflictEditor } from './ConflictEditor';
 import { GitPanel } from './GitPanel';
 import { CodeTaskPanel } from './CodeTaskPanel';
 import { sourceBytes, sourceLimit, sourceLimitLabel, largeSource } from '../shared/knowledge';
@@ -642,6 +643,7 @@ export function CodeWorkspace(props: Props) {
                 <select value={split} aria-label={L('分屏','Split')} onChange={e=>side(e.target.value)}><option value="">{L('右侧对照','Split view')}</option>{files.filter(f=>f!==file&&f.entryId).map(f=><option key={f.entryId} value={f.entryId}>{f.relative}</option>)}</select>
               </div>
               {external&&<p role="alert">{L('磁盘文件已变化或不可用。请先另存修改，再重新载入。','File changed or unavailable. Save a copy and reload.')}</p>}
+            <ConflictEditor key={file.entryId} text={file.edited} zh={locale.startsWith('zh')} disabled={busy||external} onChange={text=>{automatic(false);edit(text,true)}} onJump={line=>{setEnhanced(true);jumpTo({number:line})}}/>
             </>}
             <div className="editor-status">
               <span title={file.relative??file.name}>{file.relative??file.name}</span>
@@ -790,7 +792,17 @@ export function CodeWorkspace(props: Props) {
         setFiles(rows=>rows.map(f=>f.entryId===next.entryId&&f.edited===f.text?{...next,edited:next.text,snapshot:f.text}:f));
       }}/>}
       {tree && <CodeTaskPanel key={'task-'+tree.id} {...props} tree={tree.id} files={files} onApplied={()=>{automatic(false);conflict(true);props.onNotice(L('项目已写入，请重新载入对应文件标签。','Project written. Reload affected file tabs.'))}}/>}
-      {tree && <GitPanel dirty={projectDirty} key={'git-'+tree.id} tree={tree.id} locale={locale} onError={onError}/>}
+      {tree && <GitPanel dirty={projectDirty||busy} key={'git-'+tree.id} tree={tree.id} locale={locale} onError={onError} onConflict={async path=>{
+        const entry=tree.files.find(row=>row.parts.join('/')===path);
+        if(!entry||!api)throw Error(L('此文件不在已授权的源文件中，请刷新目录或手动处理。','Refresh the directory or resolve this unsupported file manually.'));
+        const source=await api.openProjectFile(tree.id,entry.id);
+        if(currentFiles.current!==files||projectDirty||saving.current)throw Error(L('标签已变化，请先保存。','Save changed tabs first.'));
+        automatic(false);reset();conflict(false);
+        const pos=files.findIndex(row=>row.entryId===entry.id);
+        if(pos<0)addProjectFile(source);
+        else {setFiles(files.map((row,i)=>i===pos?{...source,edited:source.text,snapshot:row.edited}:row));select(pos)}
+        requestAnimationFrame(()=>panel.current?.querySelector('.conflict-editor,.editor-sheet')?.scrollIntoView({block:'start'}));
+      }}/> }
       {tree && <DebugPanel key={'debug-'+tree.id} tree={tree} locale={locale} onError={onError}/>}
       {tree&&<Suspense fallback={null}><TerminalPanel key={'pty-'+tree.id} tree={tree.id} locale={locale} onError={onError}/></Suspense>}
       {tree && <RuntimePanel key={tree.id} tree={tree.id} locale={locale} onError={onError}/>}
