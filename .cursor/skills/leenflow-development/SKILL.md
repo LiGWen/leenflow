@@ -18,6 +18,8 @@ description: >-
 
 ## 产品定位
 
+- 0.2.3–0.2.9 编程能力实际范围及限制以 `docs/ide.md` 为准，不能按旧聊天规划认定全部完成。`electron/runtime.ts` 是逐次原生授权、非 PTY、非沙箱命令；`debug.ts` 仅 Node JavaScript inspector；`CodeEditor.tsx` 本地 worker 不是通用 LSP；`code-bundle.ts` 仅审核现存文件且非事务；`git.ts` 仅受限本地操作。Mac 托管任务可能因容量取消，逐标签重试失败项，不移动标签。
+
 - 中文名「灵流」，英文名 `LeenFlow`，面向普通用户和程序员的多模型 AI 桌面工作台。
 - 目标包括可视化任务、可视化编程、模型与工具发现、任务拆解、模型推荐、自动/逐步确认模式和扩展接入。
 - `0.2.2`（`v0.2.1` 标签之后的补充构建）：角色限制由 `electron/store.ts` 和 `electron/task-engine.ts` 校验；`shared/benchmarks.ts` 提供固定题；`electron/period-budget.ts` 管理日/月预登记和结算。所有模型请求都通过 `shared/usage.ts` 中 `measure` 的预约钩子，拒绝时不生成请求记录。`shared/graph.ts` 的 `adjustGraph` 只替换前两项之后的未执行任务并校验完整依赖图；复核修订只能引用前序结果，结果无效不得继续；恢复时重建依赖，不复用已失效的调整或审核。测试环境 `LEENFLOW_TEST_OUTPUT` 可指定独立解包输出目录。详见 `docs/agents.md`。
@@ -27,7 +29,7 @@ description: >-
 - 从 `0.1.8` 起，智能体与记忆见 `src/agents`、`docs/agents.md`，使用 `scripts/smoke-agents.mjs`（可加 `--packaged`）测试。配置必须按项目隔离，记忆不可默认发送，导入角色不得授权插件或恢复接收模型。
 - `0.1.7` 开发预览：娱乐面板、独立浏览窗口、本地播放器和阅读器，见 `docs/release-0.1.7.md`。`electron/leisure-browser.ts` 仅允许人手动发起浏览；网页使用独立的临时会话，不挂工作台预加载脚本。`build/browser.html` 是本地工具栏，需打入安装包。`scripts/smoke-leisure.mjs` 可加 `--packaged` 验证 Windows 解包程序。
 - `0.1.6`：三种导航、离线小游戏、编辑器、更新检查与按项目主动保存知识库，见 `docs/release-0.1.6.md`。知识库还支持用户拖入单个 TXT/MD/CSV，确认后才读取。上一版见 `docs/release-0.1.5.md`。旧版能力和验证记录保留在 `progress.md`，历史通过不等于本轮通过。
-- 本地文件从系统窗口选取，项目树只返回文件标识和相对目录，点击才读取。文件问答逐次确认、不带插件；也可仅转草稿。AI 修改先审核到内存再另存。无任意路径、命令、Skill 脚本运行或 VS Code 扩展兼容。外部 MCP 服务可能执行真实操作，默认禁用且逐轮选择。
+- 本地文件从系统窗口选取，项目树只返回文件标识和相对目录，点击才读取。0.2.3 起项目原位保存、0.2.4 起手动命令、0.2.6 起 Node 调试、0.2.8 起审核后多文件写入各有独立授权；普通聊天仍无自动本机工具。文件问答逐次确认、不带插件。无 Skill 脚本自动运行或 VS Code 扩展兼容。外部 MCP 服务可能执行真实操作，默认禁用且逐轮选择。
 - 已发现软件不等于可调用，规则推荐不等于最优选模，API 连接不等于聊天会员授权。
 
 ## 每轮研发流程

@@ -38,6 +38,8 @@ try {
   await window.getByRole("button", { name: "本机发现", exact: true }).click();
   await window.getByRole("button", { name: "开始发现", exact: true }).click();
   await window.getByText("Ollama", { exact: true }).waitFor();
+  const license = await readFile(join(process.cwd(), process.env.LEENFLOW_TEST_OUTPUT ?? 'release', 'win-unpacked', 'resources', 'licenses', 'prettier.txt'), 'utf8');
+  assert.match(license, /MIT/);
   const installer = await stat(
     join(process.cwd(), process.env.LEENFLOW_TEST_OUTPUT ?? "release", `LeenFlow-${version}-x64-setup.exe`),
   );

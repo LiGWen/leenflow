@@ -2,9 +2,9 @@
 
 把零散的会议记录整理成行动清单，下次开会还能沿用同一套提问。灵流是一款多模型 AI 桌面工作台，你可以接入本机或云端模型，按项目管理对话，在发送前确认内容交给谁。
 
-> **0.2.3 开发预览** · [编程空间使用说明](docs/ide.md) · [智能调度系列说明](docs/agents.md) · [娱乐使用说明](docs/release-0.1.7.md) · [桌面工作台](docs/release-0.1.6.md) · [工作流、文档问答与用量](docs/release-0.1.5.md) · [提示词与对话整理](docs/release-0.1.4.md)
+> **0.2.10 开发预览** · [编程空间使用说明](docs/ide.md) · [智能调度系列说明](docs/agents.md) · [娱乐使用说明](docs/release-0.1.7.md) · [桌面工作台](docs/release-0.1.6.md) · [工作流、文档问答与用量](docs/release-0.1.5.md) · [提示词与对话整理](docs/release-0.1.4.md)
 
-0.2.2 新增团队中途调整分工、交付前复核和按结果追加修订，模型用量页可批量创建专项测试、设置日/月预算。详见 [使用说明](docs/agents.md)。
+0.2.4–0.2.9 增加逐次授权的本地命令、开发工具路径检测、常见项目运行模板、Node.js JavaScript 断点调试、本地 JS/TS 语言服务、固定插件格式化、人工审核的多文件修改与恢复，以及受限 Git 本地管理。完整范围和限制见 [编程空间使用说明](docs/ide.md)。这些预览仍不等同于完整 Cursor / IDEA：没有 PTY 交互终端、Java/Python 调试适配器、通用 LSP 或自动编译修复闭环。各版本是否已有三平台安装包，请分别查看对应 Release；源码推送不代表云端发布成功。
 
 打开「智能体中心 → 我的团队」，勾选成员并保存，输入任务后点「规划并协作」。在对话中点击执行图节点查看分工和结果。任务结束后可以从某个节点重跑，或写下修订要求重新规划。模型测试、路由策略与预算在「模型用量」页设置。
 
@@ -66,7 +66,7 @@ npm run test:desktop
 npm run dist:win
 ```
 
-安装程序输出到 `release/LeenFlow-0.1.8-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户无需预先安装 Node.js、Python 或编辑器。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
+安装程序输出到 `release/LeenFlow-<版本>-x64-setup.exe`。解包版：`npm run pack:win`，程序为 `release/win-unpacked/LeenFlow.exe`。**最终用户运行工作台无需预先安装 Node.js、Python 或其他编辑器；编译运行项目仍需对应的语言环境，Node 调试需独立 Node.js。** 首次开发构建需要下载 Electron 和 NSIS，网络不可用时会失败。Electron 使用官方校验文件验证下载；若 GitHub 下载中断，可按 Electron 文档临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后重试 `npm ci`，不要关闭 TLS 校验。
 
 目前未配置代码签名证书，Windows SmartScreen 可能提示未知发布者。正式发行前应使用自己的签名证书签名，禁止通过关闭系统安全保护解决。
 

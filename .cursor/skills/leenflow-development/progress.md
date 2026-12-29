@@ -1,5 +1,16 @@
 # 灵流研发进度
 
+## 0.2.10 · 2026-12-29 · 许可及分发验收
+
+- 为避免改写 v0.2.9 标签，将许可证和最终文档改动独立发版。固定 Prettier LICENSE 纳入 extraResources，打包态验证许可证存在，README 明确运行工作台与编译工程对语言环境的不同要求。
+- 本轮 `npm test` 301 项通过、1 项可选跳过；`dist:win -- --config.directories.output=release/0.2.10`（含类型检查与构建）、`test:packaged` 和 `smoke-studio.mjs --packaged` 全通过。Windows 未签名安装包约 138.9 MiB，未做干净系统安装。
+- v0.2.8 已公开三平台安装包和校验文件，`scripts/verify-release.ps1 0.2.8` 验证资产摘要及三个匿名 Range 下载均通过。v0.2.7 失败项已请求重试，v0.2.9 构建中；旧标签不移动。
+
+## 0.2.9 分发复核 · 2026-12-29
+
+- 主线新增 README 能力边界、补 Prettier 安装包许可和打包态许可证断言，未移动原 v0.2.9 标签。重新本地打包及 `test:packaged`、`LEENFLOW_TEST_OUTPUT=release/0.2.9 node scripts/smoke-studio.mjs --packaged` 全部通过，打包态验证真实 TS worker 诊断、Node 调试、Git 状态、命令、AI 清单写盘及恢复。
+- `scripts/verify-release.ps1 0.2.5` 通过：三个公开资产摘要与 SHA256SUMS 一致，匿名读取均 206/32 字节。旧 0.2.2、0.2.4、0.2.6 已通过 GitHub API 请求只重试失败任务（保留成功产物），后续仍需检查发布结果。
+
 ## 0.2.9 · 2026-12-29 · 受限 Git 管理
 
 - `electron/git.ts`、`shared/git.ts`、`src/GitPanel.tsx` 提供原生确认读取状态、字面路径 diff、最近提交、取消暂存、已有暂存提交和创建分支。拒绝可执行配置、禁 hooks、禁止全局凭据、限制输出和超时；暂存因 clean 过滤器风险保留在明确授权命令面板，远程与合并未可视化。

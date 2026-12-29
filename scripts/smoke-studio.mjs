@@ -93,7 +93,7 @@ try {
       ? {
           executablePath: join(
             process.cwd(),
-            "release",
+            process.env.LEENFLOW_TEST_OUTPUT ?? "release",
             "win-unpacked",
             "LeenFlow.exe",
           ),
