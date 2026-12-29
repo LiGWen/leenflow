@@ -353,6 +353,8 @@ try {
   const folder = join(profile, "sample");
   const nested = join(folder, "src", "components");
   await mkdir(nested, { recursive: true });
+  await writeFile(join(nested,'library.ts'),'export function sumValues(){return 1}');
+  await writeFile(join(nested,'caller.ts'),"import {sumValues as alias} from './library';\nconst total=alias();");
   await writeFile(join(nested, "demo.ts"), "const score = 1;");
   await writeFile(join(nested, "debug.js"), 'const score = 41;\nconsole.log("DESKTOP_DEBUG_OK",score+1);');
   if(process.env.LEENFLOW_VERIFY_LANGUAGES){
@@ -369,7 +371,7 @@ try {
   }, folder);
   await code.locator(".project-browser button").first().click();
   await code.locator(".project-tree").waitFor();
-  assert.equal(await code.locator(".project-tree button").count(), process.env.LEENFLOW_VERIFY_LANGUAGES?4:2);
+  assert.equal(await code.locator(".project-tree button").count(), process.env.LEENFLOW_VERIFY_LANGUAGES?6:4);
   await code.locator(".project-tree summary").first().click();
   await code.locator(".project-tree summary").nth(1).click();
   await code.locator(".project-tree button").filter({hasText:'demo.ts'}).click();
@@ -438,7 +440,15 @@ try {
   await pty.getByRole('button',{name:'停止终端'}).click();await pty.getByText('终端已结束').waitFor();
   const idx=code.locator('.index-panel');await idx.locator('summary').click();await allowDialog();await idx.getByText('构建本地索引').click();
   await idx.getByLabel('索引关键字').fill('score');await idx.getByText('查找索引').click();await idx.locator('button').filter({hasText:'debug.js:1'}).waitFor();
-  console.log('PASS: interactive PTY input and output, stop and index unopened project source.');
+  await idx.getByLabel('索引类型').selectOption('definition');
+  await idx.getByLabel('索引关键字').fill('sumValues');await idx.getByText('查找索引').click();
+  await idx.getByRole('button',{name:'查看语义引用',exact:true}).click({timeout:15000});
+  await idx.locator('button').filter({hasText:'caller.ts:2'}).waitFor({timeout:15000});
+  await idx.getByLabel('索引类型').selectOption('dependents');
+  await idx.getByLabel('索引关键字').fill('library.ts');await idx.getByText('查找索引').click();
+  await idx.locator('button').filter({hasText:'caller.ts:1'}).waitFor({timeout:15000});
+  await idx.getByText('停止并清除').click();
+  console.log('PASS: interactive PTY, unopened file index, semantic alias references and dependents.');
   const runtime = code.locator('.runtime-panel:not(.repair-panel):not(.terminal-panel):not(.debug-panel):not(.code-task-panel):not(.git-panel)');
   await runtime.waitFor();
   await runtime.locator('.runtime-command').fill('echo LF_DESKTOP_RUNTIME');
@@ -494,7 +504,7 @@ try {
   const remote=join(profile,'remote.git'),clone=join(profile,'other');
   gitFixture(profile,'init','-q','--bare','-b','main',remote);
   gitFixture(folder,'branch','-M','main');gitFixture(folder,'config','core.autocrlf','false');
-  gitFixture(folder,'remote','add','origin',remote);gitFixture(folder,'add','--','src/components/demo.ts','src/components/debug.js','package.json','check.cjs');
+  gitFixture(folder,'remote','add','origin',remote);gitFixture(folder,'add','--','src/components/demo.ts','src/components/debug.js','src/components/library.ts','src/components/caller.ts','package.json','check.cjs');
   await writeFile(join(folder,'.git','info','exclude'),'secrets.json\n*.java\n*.py\n');gitFixture(folder,'commit','-qm','initial');
   const syncAction=async(name,expected)=>{
     await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;let left=2;dialog.showMessageBox=async()=>{if(!--left)dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});

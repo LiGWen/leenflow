@@ -202,9 +202,10 @@ async function initialize(): Promise<void> {
   handle('terminal:write',(tree,session,text)=>terminal.write(id(tree),id(session),text));
   handle('terminal:resize',(tree,session,cols,rows)=>terminal.resize(id(tree),id(session),cols,rows));
   handle('terminal:stop',(tree,session)=>terminal.stop(id(tree),id(session)));
-  const index=new ProjectIndex(project,edit,async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'question',title,message:title,detail,buttons:['取消 / Cancel','读取 / Read'],defaultId:0,cancelId:0})).response===1);
+  const index=new ProjectIndex(project,edit,async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'question',title,message:title,detail,buttons:['取消 / Cancel','读取 / Read'],defaultId:0,cancelId:0})).response===1,join(app.getAppPath().replace(/\.asar$/,'.asar.unpacked'),'electron','semantic-worker.cjs'));
   handle('index:build',tree=>index.build(id(tree)));
   handle('index:query',(tree,kind,term)=>index.query(id(tree),kind,term));
+  handle('index:usages',(tree,file,offset)=>index.usages(id(tree),id(file),offset));
   handle('index:clear',tree=>index.dispose(id(tree)));
   const runtime = new Runtime(project, async (title, detail) => (await dialog.showMessageBox(mainWindow!, {
     type: 'warning', title, message: title, detail,

@@ -1,5 +1,5 @@
 import { _electron as electron } from "playwright-core";
-import { mkdtemp, rm, stat, readFile, realpath } from "node:fs/promises";
+import { mkdtemp, rm, stat, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -66,15 +66,19 @@ try {
   await window.getByRole("button", { name: "开始发现", exact: true }).click();
   await window.getByText("Ollama", { exact: true }).waitFor();
   const folder = await realpath(await mkdtemp(join(profile, 'project-')));
+  await writeFile(join(folder, 'source.ts'), 'export const MacSymbol = 42;');
+  await writeFile(join(folder, 'use.ts'), "import {MacSymbol} from './source';\nconst answer = MacSymbol;");
   await desktop.evaluate(({ dialog }, folder) => {
     const open = dialog.showOpenDialog, confirm = dialog.showMessageBox;
     dialog.showOpenDialog = async () => {
       dialog.showOpenDialog = open;
       return { canceled: false, filePaths: [folder] };
     };
+    const expected = ['Interactive terminal', 'Local project index'];
     dialog.showMessageBox = async (_, options) => {
-      dialog.showMessageBox = confirm;
-      return { response: options.title.includes('Interactive terminal') && options.detail.includes(folder) ? 1 : 0 };
+      const title = expected.shift();
+      if (!expected.length) dialog.showMessageBox = confirm;
+      return { response: options.title.includes(title) && options.detail.includes(folder) ? 1 : 0 };
     };
   }, folder);
   const stopped = await window.evaluate(async () => {
@@ -94,6 +98,14 @@ try {
       } finally {
         await api.terminal.stop(tree.id, id);
       }
+      await api.index.build(tree.id);
+      const { hits } = await api.index.query(tree.id, 'definition', 'MacSymbol');
+      const symbol = hits.find(h => h.path === 'source.ts');
+      if (!symbol) throw Error('Missing source definition');
+      const usages = await api.index.usages(tree.id, symbol.id, symbol.offset);
+      if (!usages.hits.some(h => h.path === 'use.ts' && h.line === 2))
+        throw Error('Missing cross-file reference in packaged index');
+      await api.index.clear(tree.id);
       return (await api.terminal.read(tree.id, id)).closed;
     } finally {
       await api.closeCodeProject(tree.id);

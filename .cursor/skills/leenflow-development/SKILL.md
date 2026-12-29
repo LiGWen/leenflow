@@ -18,6 +18,7 @@ description: >-
 
 ## 产品定位
 
+- 0.2.16 的 SemanticIndex 在独立线程使用 TypeScript 编译器，只读授权快照，electron/semantic-worker.cjs 和 typescript 均需解包。不可加载项目插件或使用真实文件系统作为编译器宿主。
 - 0.2.15 的 Git 同步仅支持 origin 同名分支，无凭据 HTTPS 或受信本机目录。macOS 安装依赖时通过 scripts/prepare-pty.mjs 修复 spawn-helper 权限，打包回归需实际启动 Bash。
 - 0.2.14 的编译修错复用 runtime / askFile / bundle 原有授权，最多三次修改，不能从模型答复中执行命令。
 - 0.2.13 的 LineDebug 接入单文件 Java、Python。设 LEENFLOW_VERIFY_LANGUAGES=1 且优先使用同一 JDK 的 java、javac、jdb 进行测试。

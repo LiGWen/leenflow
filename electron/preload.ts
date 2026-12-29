@@ -18,6 +18,7 @@ const api: LeenFlowAPI = {
   index: {
     build: tree=>ipcRenderer.invoke('index:build',tree),
     query: (tree,kind,term)=>ipcRenderer.invoke('index:query',tree,kind,term),
+    usages: (tree,id,offset)=>ipcRenderer.invoke('index:usages',tree,id,offset),
     clear: tree=>ipcRenderer.invoke('index:clear',tree),
   },
   git: {

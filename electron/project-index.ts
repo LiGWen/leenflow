@@ -1,3 +1,5 @@
+import {SemanticIndex} from './semantic-index';
+import {join} from 'node:path';
 import {setImmediate as yieldTurn} from 'node:timers/promises';
 import type {IndexKind,IndexHit,IndexSummary} from '../shared/project-index';
 import type {ProjectAccess} from './project-tree';
@@ -21,25 +23,34 @@ export class ProjectIndex {
   private snapshot?:{tree:string;docs:Document[]};
   private active='';
   private generation=0;
-  constructor(private project:ProjectAccess,private edit:ProjectEdit,private approve:Approval){}
+  private semantic:SemanticIndex;
+  constructor(private project:ProjectAccess,private edit:ProjectEdit,private approve:Approval,script=join(process.cwd(),'electron','semantic-worker.cjs')){this.semantic=new SemanticIndex(script)}
   dispose(tree?:string){
     if(tree&&this.active!==tree)return;
-    this.generation++;this.active='';this.snapshot=undefined;
+    this.generation++;this.active='';this.snapshot=undefined;this.semantic.close();
   }
   async build(tree:string):Promise<IndexSummary|null>{
     const limited=this.project.limited(tree);
     const root=this.project.directory(tree);
     if(this.active&&!this.snapshot)throw Error('索引正在构建。');
-    this.dispose();this.active=tree;
-    const token=this.generation;
+    if(this.snapshot?.tree!==tree)this.dispose();
+    const previous=new Map(this.snapshot?.docs.map(d=>[d.id,d]));
+    this.snapshot=undefined;this.active=tree;
+    const token=++this.generation;
     const check=()=>{if(token!==this.generation||this.project.directory(tree)!==root)throw Error('已取消索引。')};
     try {
       if(!await this.approve('本地工程索引 / Local project index',`${root}\n读取目录树内支持的源文件，在本次会话内存中建立文件、符号与全文索引。上限 64 MiB、100 万行。不发送给模型。\nRead supported source files into a local, temporary index. No model requests.`))return null;
       check();this.edit.grant(tree,'index');
-      const docs:Document[]=[];let bytes=0,lines=0,skipped=0;
+      const docs:Document[]=[];let bytes=0,lines=0,skipped=0,reused=0;
       for(const [id] of this.project.entries(tree)){
         check();
         if(bytes>=maxBytes||lines>=maxLines){skipped++;continue}
+        const cached=previous.get(id);
+        if(cached&&(await this.project.resolve(tree,id).catch(()=>null))?.stamp===cached.stamp){
+          check();const size=Buffer.byteLength(cached.text);
+          if(bytes+size>maxBytes||lines+cached.lines.length>maxLines){skipped++;continue}
+          docs.push(cached);bytes+=size;lines+=cached.lines.length;reused++;continue;
+        }
         const row=await this.edit.read(tree,id).catch(()=>null);check();
         if(!row){skipped++;continue}
         const {text,relative:path,stamp}=row.file;
@@ -60,14 +71,37 @@ export class ProjectIndex {
         docs.push({id,path,text,stamp,lines:Uint32Array.from(starts),symbols});
       }
       check();this.snapshot={tree,docs};
-      return {indexed:docs.length,bytes,limited,skipped};
+      return {indexed:docs.length,bytes,limited,skipped,reused};
     } finally {if(token===this.generation&&!this.snapshot)this.dispose()}
+  }
+  private async analyze(tree:string,input:Parameters<SemanticIndex['query']>[1]){
+    this.project.directory(tree);
+    const state=this.snapshot;
+    if(!state||state.tree!==tree)throw Error('请先构建本项目索引。');
+    const validate=async()=>{
+      for(const doc of state.docs){
+        if(!/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(doc.path))continue;
+        const current=await this.project.resolve(tree,doc.id).catch(()=>null);
+        if(state!==this.snapshot)throw Error('索引已关闭。');
+        if(current?.stamp!==doc.stamp)throw Error('工程文件已变化，请重建索引。');
+      }
+    };
+    await validate();
+    const result=await this.semantic.query(state.docs,input);
+    if(state!==this.snapshot)throw Error('索引已关闭。');
+    await validate();return result;
+  }
+  usages(tree:string,id:string,offset:number){
+    if(!Number.isSafeInteger(offset)||offset<0)throw Error('符号位置无效。');
+    return this.analyze(tree,{kind:'usages',id,offset});
   }
   async query(tree:string,kind:IndexKind,term:string){
     this.project.directory(tree);
     const state=this.snapshot;
     if(!state||state.tree!==tree)throw Error('请先构建本项目索引。');
-    if(!['symbol','reference','file','text'].includes(kind)||typeof term!=='string'||!term.trim()||term.length>128)throw Error('请输入 1–128 个字符。');
+    if(typeof term!=='string'||!term.trim()||term.length>128)throw Error('请输入 1–128 个字符。');
+    if(kind==='definition'||kind==='dependencies'||kind==='dependents')return this.analyze(tree,{kind,term});
+    if(!['symbol','reference','file','text'].includes(kind))throw Error('查询类型无效。');
     const hits:IndexHit[]=[];
     const check=()=>{if(this.snapshot!==state)throw Error('索引已关闭。')};
     for(const doc of state.docs){
