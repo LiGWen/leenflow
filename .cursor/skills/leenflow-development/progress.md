@@ -1,5 +1,11 @@
 # 灵流研发进度
 
+## 0.2.9 · 2026-12-29 · 受限 Git 管理
+
+- `electron/git.ts`、`shared/git.ts`、`src/GitPanel.tsx` 提供原生确认读取状态、字面路径 diff、最近提交、取消暂存、已有暂存提交和创建分支。拒绝可执行配置、禁 hooks、禁止全局凭据、限制输出和超时；暂存因 clean 过滤器风险保留在明确授权命令面板，远程与合并未可视化。
+- `npm test` 29 文件 301 项通过、1 项可选测试跳过；完整 `test:desktop`、类型检查/构建、Windows 独立目录打包及 `test:packaged` 通过。单测真实 Git 初始化、修改差异、禁用 pre-commit、提交和分支及 fsmonitor 配置拒绝；桌面验证原生批准读取临时仓库。未签名 Windows 包 138.9 MiB。Mac 人工安装与真实远程认证待验证。
+- 公开发布快照：v0.2.5 三平台及校验文件已公开；v0.2.4、v0.2.6 的 Windows/Intel Mac 构建成功，Apple 芯片任务取消导致发布跳过；v0.2.7/v0.2.8 仍在构建。最终以 GitHub Actions 和 Release 复核，不能把已推送等同于已发布。
+
 ## 0.2.8 · 2026-12-29 · 多文件审核写入
 
 - 新增 `shared/code-bundle.ts`、`electron/code-bundle.ts`、`src/CodeTaskPanel.tsx`：最多 8 个已打开保存文件、逐次模型确认、JSON 清单校验、差异审核、原生写入确认、冲突保护及会话恢复。不是自主执行代理，不新建文件或自动运行命令。

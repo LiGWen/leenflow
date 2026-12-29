@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { _electron as electron } from "playwright-core";
 import { mkdtemp, rm, writeFile, readFile, mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -334,6 +335,7 @@ try {
   await writeFile(join(nested, "demo.ts"), "const score = 1;");
   await writeFile(join(nested, "debug.js"), 'const score = 41;\nconsole.log("DESKTOP_DEBUG_OK",score+1);');
   await writeFile(join(nested, "secrets.json"), "{}");
+  execFileSync('git',['init','-q'],{cwd:folder});
   await app.evaluate(({ dialog }, folder) => {
     dialog.showOpenDialog = async () => ({
       canceled: false,
@@ -377,6 +379,11 @@ try {
   await code.locator('[data-save-source]:disabled').waitFor();
   await code.locator('.project-savebar input:enabled').waitFor();
   assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 42;');
+  const gitPanel=code.locator('.git-panel');
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+  await gitPanel.getByRole('button',{name:'读取 / 刷新 Git 状态',exact:true}).click();
+  await gitPanel.locator('li').filter({hasText:'src/'}).waitFor();
+  console.log('PASS: approved native Git status in a disposable repository.');
   const debug=code.locator('.debug-panel');
   await debug.locator('select').selectOption({label:'src/components/debug.js'});
   await debug.locator('input').fill('2');
@@ -389,7 +396,7 @@ try {
   await debug.locator('.runtime-output').filter({hasText:'DESKTOP_DEBUG_OK 42'}).waitFor();
   await debug.getByRole('button',{name:'停止调试',exact:true}).click();
   console.log('PASS: native Node debugging, entry pause, breakpoint, continue and stop.');
-  const runtime = code.locator('.runtime-panel:not(.debug-panel):not(.code-task-panel)');
+  const runtime = code.locator('.runtime-panel:not(.debug-panel):not(.code-task-panel):not(.git-panel)');
   await runtime.waitFor();
   await runtime.locator('.runtime-command').fill('echo LF_DESKTOP_RUNTIME');
   await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:0,checkboxChecked:false}}});

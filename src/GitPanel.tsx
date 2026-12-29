@@ -1,0 +1,15 @@
+import {useState} from 'react';import type {Locale} from '../shared/types';import type {GitStatus} from '../shared/git';
+export function GitPanel({tree,locale,onError}:{tree:string;locale:Locale;onError:(e:unknown)=>void}){
+ const api=window.leenflow?.git,L=(a:string,b:string)=>locale.startsWith('zh')?a:b;
+ const [state,setState]=useState<GitStatus|null>(),[diff,setDiff]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[branch,setBranch]=useState('');
+ async function action(fn:()=>Promise<unknown>){setBusy(true);try{await fn()}catch(e){onError(e)}finally{setBusy(false)}}
+ return <section className="runtime-panel git-panel"><h2>{L('Git 本地版本管理','Git local version control')}</h2><p>{L('仅常规仓库根目录。读取需原生确认；此预览提供状态、差异、历史、取消暂存、提交已有暂存及新建分支。暂存、切换、合并与远程操作请在命令面板另行批准；不会隐式运行仓库钩子。','Regular repository roots only. Native approval is required to read. This preview provides status, diffs, history, unstage, commit existing staged files and create branches. Use separately approved commands for staging, checkout, merging or remote operations. Repository hooks are disabled.')}</p>
+ <button disabled={busy||!api} onClick={()=>void action(async()=>{setState(await api!.status(tree));setDiff('')})}>{L('读取 / 刷新 Git 状态','Read / refresh Git status')}</button>
+ {state&&<><h3>{state.branch}</h3><ul>{state.files.map((f,i)=><li key={i}><code>{f.index}{f.worktree} {f.path}</code><button disabled={busy} onClick={()=>void action(async()=>setDiff(await api!.diff(tree,f.path,false)))}>{L('工作区差异','Working diff')}</button><button disabled={busy} onClick={()=>void action(async()=>setDiff(await api!.diff(tree,f.path,true)))}>{L('暂存差异','Staged diff')}</button>{f.index!==' '&&f.index!=='?'&&<button disabled={busy} onClick={()=>void action(async()=>{if(await api!.action(tree,{kind:'unstage',paths:[f.path]}))setState(null)})}>{L('取消暂存','Unstage')}</button>}</li>)}</ul>
+ <div className="studio-row"><input aria-label={L('Git 提交说明','Git commit message')} maxLength={2000} value={message} onChange={e=>setMessage(e.target.value)}/><button disabled={busy||!message.trim()} onClick={()=>void action(async()=>{if(await api!.action(tree,{kind:'commit',message})){setMessage('');setState(null)}})}>{L('提交已有暂存','Commit staged files')}</button></div>
+ <small>{L('预览提交身份：LeenFlow User <leenflow@localhost>。提交时不调用全局凭据与签名配置。','Preview commit identity: LeenFlow User <leenflow@localhost>. Global credentials and signing settings are not used.')}</small>
+ <div className="studio-row"><input aria-label={L('新分支名称','New branch name')} value={branch} onChange={e=>setBranch(e.target.value)}/><button disabled={busy||!branch} onClick={()=>void action(async()=>{if(await api!.action(tree,{kind:'branch',name:branch})){setBranch('');setState(null)}})}>{L('创建分支（不切换）','Create branch (without switching)')}</button></div>
+ <details><summary>{L('最近提交','Recent commits')}</summary>{state.history.map((h,i)=><p key={i}>{h}</p>)}</details></>}
+ {diff&&<pre className="runtime-output" tabIndex={0}>{diff}</pre>}
+ </section>;
+}

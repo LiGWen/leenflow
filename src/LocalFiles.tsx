@@ -8,6 +8,7 @@ import {
 const Editor = lazy(() => import("./CodeEditor"));
 import { FileAssistant } from "./FileAssistant";
 import { ProjectBrowser } from "./ProjectBrowser";
+import { GitPanel } from './GitPanel';
 import { CodeTaskPanel } from './CodeTaskPanel';
 import { formatSource } from './code-intelligence';
 import { DebugPanel } from './DebugPanel';
@@ -732,6 +733,7 @@ export function CodeWorkspace(props: Props) {
         )}
       </div>
       {tree && <CodeTaskPanel key={'task-'+tree.id} {...props} tree={tree.id} files={files} onApplied={()=>{automatic(false);conflict(true);props.onNotice(L('项目已写入，请重新载入对应文件标签。','Project written. Reload affected file tabs.'))}}/>}
+      {tree && <GitPanel key={'git-'+tree.id} tree={tree.id} locale={locale} onError={onError}/>}
       {tree && <DebugPanel key={'debug-'+tree.id} tree={tree} locale={locale} onError={onError}/>}
       {tree && <RuntimePanel key={tree.id} tree={tree.id} locale={locale} onError={onError}/>}
     </div>

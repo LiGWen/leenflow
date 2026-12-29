@@ -8,6 +8,11 @@ import type {
 } from "../shared/types";
 
 const api: LeenFlowAPI = {
+  git: {
+    status: tree=>ipcRenderer.invoke('git:status',tree),
+    diff: (tree,path,staged)=>ipcRenderer.invoke('git:diff',tree,path,staged),
+    action: (tree,input)=>ipcRenderer.invoke('git:action',tree,input),
+  },
   bundle: {
     apply: (tree,targets)=>ipcRenderer.invoke('code:bundle',tree,targets),
     restore: (tree,id)=>ipcRenderer.invoke('code:bundle-restore',tree,id),

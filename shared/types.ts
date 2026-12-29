@@ -209,6 +209,7 @@ export interface ComparisonInput {
 }
 
 export interface LeenFlowAPI {
+  git: import('./git').GitAPI;
   bundle: import('./code-bundle').BundleAPI;
   debug: import('./debug').DebugAPI;
   runtime: import('./runtime').RuntimeAPI & import('./project-runtime').ProjectRuntimeAPI;

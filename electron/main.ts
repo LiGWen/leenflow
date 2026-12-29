@@ -16,6 +16,7 @@ import { checkRelease } from './releases';
 import { desktopText } from '../shared/desktop';
 import { validateArtifact } from "./artifacts";
 import { ProjectEdit } from './project-edit';
+import { GitService } from './git';
 import { CodeBundle } from './code-bundle';
 import { Debugger } from './debug';
 import { ProjectRuntime } from './project-runtime';
@@ -195,7 +196,11 @@ async function initialize(): Promise<void> {
   const bundle = new CodeBundle(edit, async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'warning',title,message:title,detail,buttons:['取消 / Cancel','应用 / Apply'],defaultId:0,cancelId:0})).response===1);
   handle('code:bundle',(tree,targets)=>bundle.apply(id(tree),targets));
   handle('code:bundle-restore',(tree,snapshot)=>bundle.restore(id(tree),id(snapshot)));
-  app.on('will-quit', () => {runtime.dispose();debuggerService.dispose();bundle.dispose()});
+  const git = new GitService(project,async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'warning',title,message:title,detail,buttons:['取消 / Cancel','允许 / Allow'],defaultId:0,cancelId:0})).response===1);
+  handle('git:status',tree=>git.status(id(tree)));
+  handle('git:diff',(tree,path,staged)=>git.diff(id(tree),path,staged===true));
+  handle('git:action',(tree,input)=>git.action(id(tree),input));
+  app.on('will-quit', () => {runtime.dispose();debuggerService.dispose();bundle.dispose();git.dispose()});
   handle('runtime:shells', tree => runtime.shells(id(tree)));
   handle('runtime:environments', tree => runtime.environments(id(tree)));
   handle('runtime:start', (tree, input) => runtime.start(id(tree), input));
@@ -215,7 +220,7 @@ async function initialize(): Promise<void> {
       const previous=recent.find(r=>r.id===recentId&&r.scope===scope);
       const selected=await dialog.showOpenDialog(win,{properties:['openDirectory'],defaultPath:previous?.path});
       if(selected.canceled || !selected.filePaths.length || controller.signal.aborted)return null;
-      runtime.dispose();debuggerService.dispose();bundle.dispose();
+      runtime.dispose();debuggerService.dispose();bundle.dispose();git.dispose();
       const tree=await project.list(selected.filePaths[0],controller.signal);
       edit.reset();const path=project.directory(tree.id);
       recent.splice(0,recent.length,{scope,id:randomUUID(),path},...recent.filter(r=>r.path!==path||r.scope!==scope).slice(0,39));
@@ -227,13 +232,13 @@ async function initialize(): Promise<void> {
     }finally{scan=undefined;}
   }));
   handle('code:cancel-scan',()=>{scan?.abort();edit.cancel()});
-  handle('code:close',tree=>{const key=id(tree);runtime.dispose(key);debuggerService.dispose(key);bundle.dispose(key);project.close(key)});
+  handle('code:close',tree=>{const key=id(tree);runtime.dispose(key);debuggerService.dispose(key);bundle.dispose(key);git.dispose();project.close(key)});
   handle('code:open',async(tree,file)=>{
     try{return (await edit.read(id(tree),id(file))).file}
     catch{throw Error('请选择 2 MB 以内的常规 UTF-8 源文件，或刷新目录。')}
   });
   const refresh=async(tree:string)=>{
-    runtime.dispose(tree);debuggerService.dispose(tree);bundle.dispose(tree);
+    runtime.dispose(tree);debuggerService.dispose(tree);bundle.dispose(tree);git.dispose();
     const next=await project.list(project.directory(tree),new AbortController().signal);
     edit.reset();return next;
   };
