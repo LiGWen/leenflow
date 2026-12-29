@@ -1,6 +1,6 @@
 {
   "name": "leenflow",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "private": true,
   "type": "module",
   "description": "灵流 · 面向每个人的多模型 AI 工作台",
@@ -16,7 +16,7 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "postinstall": "install-electron",
+    "postinstall": "install-electron && node scripts/prepare-pty.mjs",
     "preview:web": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",

@@ -790,7 +790,7 @@ export function CodeWorkspace(props: Props) {
         setFiles(rows=>rows.map(f=>f.entryId===next.entryId&&f.edited===f.text?{...next,edited:next.text,snapshot:f.text}:f));
       }}/>}
       {tree && <CodeTaskPanel key={'task-'+tree.id} {...props} tree={tree.id} files={files} onApplied={()=>{automatic(false);conflict(true);props.onNotice(L('项目已写入，请重新载入对应文件标签。','Project written. Reload affected file tabs.'))}}/>}
-      {tree && <GitPanel key={'git-'+tree.id} tree={tree.id} locale={locale} onError={onError}/>}
+      {tree && <GitPanel dirty={projectDirty} key={'git-'+tree.id} tree={tree.id} locale={locale} onError={onError}/>}
       {tree && <DebugPanel key={'debug-'+tree.id} tree={tree} locale={locale} onError={onError}/>}
       {tree&&<Suspense fallback={null}><TerminalPanel key={'pty-'+tree.id} tree={tree.id} locale={locale} onError={onError}/></Suspense>}
       {tree && <RuntimePanel key={tree.id} tree={tree.id} locale={locale} onError={onError}/>}

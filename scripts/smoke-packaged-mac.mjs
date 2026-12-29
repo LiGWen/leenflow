@@ -65,6 +65,42 @@ try {
   await window.getByRole("button", { name: "本机发现", exact: true }).click();
   await window.getByRole("button", { name: "开始发现", exact: true }).click();
   await window.getByText("Ollama", { exact: true }).waitFor();
+  const folder = await realpath(await mkdtemp(join(profile, 'project-')));
+  await desktop.evaluate(({ dialog }, folder) => {
+    const open = dialog.showOpenDialog, confirm = dialog.showMessageBox;
+    dialog.showOpenDialog = async () => {
+      dialog.showOpenDialog = open;
+      return { canceled: false, filePaths: [folder] };
+    };
+    dialog.showMessageBox = async (_, options) => {
+      dialog.showMessageBox = confirm;
+      return { response: options.title.includes('Interactive terminal') && options.detail.includes(folder) ? 1 : 0 };
+    };
+  }, folder);
+  const stopped = await window.evaluate(async () => {
+    const api = globalThis.leenflow;
+    const tree = await api.chooseCodeProject('mac-smoke');
+    try {
+      const id = await api.terminal.start(tree.id, 'Bash');
+      if (!id) throw Error('Terminal not started');
+      try {
+        await api.terminal.write(tree.id, id, "printf 'LF_PTY_%d\\n' $((32+10))\r");
+        let text = '';
+        for (let i = 0; i < 100 && !text.includes('LF_PTY_42'); i++) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          text += (await api.terminal.read(tree.id, id)).data;
+        }
+        if (!text.includes('LF_PTY_42')) throw Error('No computed output from packaged Bash');
+      } finally {
+        await api.terminal.stop(tree.id, id);
+      }
+      return (await api.terminal.read(tree.id, id)).closed;
+    } finally {
+      await api.closeCodeProject(tree.id);
+    }
+  });
+  assert.equal(stopped, true);
+  console.log(`PASS: macOS ${arch} packaged interactive Bash output and stop.`);
   console.log(
     `PASS: native macOS ${arch} packaged app starts; isolated profile, version, sandbox, preload, IPC and discovery UI. DMG/ZIP integrity checked.`,
   );

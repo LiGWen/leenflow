@@ -21,6 +21,9 @@ const api: LeenFlowAPI = {
     clear: tree=>ipcRenderer.invoke('index:clear',tree),
   },
   git: {
+    compare:(tree,path)=>ipcRenderer.invoke('git:compare',tree,path),
+    sync:(tree,input)=>ipcRenderer.invoke('git:sync',tree,input),
+    cancel:tree=>ipcRenderer.invoke('git:cancel',tree),
     status: tree=>ipcRenderer.invoke('git:status',tree),
     diff: (tree,path,staged)=>ipcRenderer.invoke('git:diff',tree,path,staged),
     action: (tree,input)=>ipcRenderer.invoke('git:action',tree,input),

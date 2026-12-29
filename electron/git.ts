@@ -1,6 +1,24 @@
 import {spawn} from 'node:child_process';import {access,constants,lstat,realpath,readFile} from 'node:fs/promises';import {join,delimiter,isAbsolute,relative,sep} from 'node:path';
 import {cleanEnv,terminate,type Approval} from './runtime';import type {GitStatus} from '../shared/git';
+import {syncGit,previewConflict} from './git-sync';
+import type {SyncAction,SyncResult} from '../shared/git-sync';
 export class GitService{
+ async compare(tree:string,path:string){
+  const generation=this.generation;
+  return previewConflict(this.project.directory(tree),args=>{
+   if(generation!==this.generation)throw Error('操作已取消。');
+   return this.run(tree,args);
+  },this.approve,path);
+ }
+ async sync(tree:string,input:SyncAction):Promise<SyncResult>{
+  if(this.busy||!input||typeof input!=='object')throw Error('Git 操作忙。');
+  this.busy=true;const generation=this.generation;
+  try{
+   const {root}=await this.context(tree);
+   const check=()=>{if(this.generation!==generation||this.project.directory(tree)!==root)throw Error('项目操作已取消。')};
+   return await syncGit(root,args=>{check();return this.run(tree,args)},this.approve,input,check);
+  }finally{this.busy=false}
+ }
  private busy=false;private generation=0;private children=new Set<ReturnType<typeof spawn>>();
  constructor(private project:{directory(tree:string):string},private approve:Approval){}
  dispose(){this.generation++;for(const c of this.children)terminate(c);this.children.clear()}
@@ -8,19 +26,21 @@ export class GitService{
   const root=this.project.directory(tree);const dot=join(root,'.git');const info=await lstat(dot);if(!info.isDirectory()||info.isSymbolicLink()||await realpath(dot)!==dot)throw Error('请选择常规 Git 仓库根目录；暂不支持 worktree 或链接 .git。');
   const configPath=join(dot,'config'),configInfo=await lstat(configPath);if(!configInfo.isFile()||configInfo.isSymbolicLink()||configInfo.nlink!==1||configInfo.size>65536)throw Error('Git 配置不可用。');
   const config=await readFile(configPath,'utf8');
-  if(/^\s*\[\s*(?:include|includeif|filter|credential|diff|merge|pager|interactive|alias|protocol|submodule)\b/im.test(config)||/^\s*(?:fsmonitor|sshcommand|hookspath|worktree|attributesfile|editor|askpass|pager|alternateRefsCommand|promisor|partialclonefilter|worktreeconfig)\s*=/im.test(config))throw Error('仓库配置包含可执行扩展或外部配置；请改用明确授权的命令面板。');
+  if(/^\s*\[\s*(?:include|includeif|filter|credential|diff|merge|pager|interactive|alias|protocol|submodule|url|http|https|transfer|fetch|push|gpg)\b/im.test(config)||/^\s*(?:fsmonitor|sshcommand|hookspath|worktree|attributesfile|editor|askpass|pager|alternateRefsCommand|promisor|partialclonefilter|worktreeconfig|uploadpack|receivepack|vcs|mirror|proxy|proxyAuthMethod|helper|gitproxy)\s*=/im.test(config))throw Error('仓库配置包含可执行扩展或外部配置；请改用明确授权的命令面板。');
   for(const dir of (process.env.PATH??'').split(delimiter)){if(!isAbsolute(dir))continue;const rel=relative(root,dir);if(!rel||(!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)))continue;const binary=join(dir,process.platform==='win32'?'git.exe':'git');try{await access(binary,constants.X_OK);return {root,dot,binary}}catch{}}
   throw Error('Git 未安装。');
  }
  private async run(tree:string,args:string[]){
-  const {root,dot,binary}=await this.context(tree),generation=this.generation;
+  const generation=this.generation;
+  const {root,binary}=await this.context(tree);
+  if(generation!==this.generation||this.project.directory(tree)!==root)throw Error('操作已取消。');
   const env=cleanEnv(undefined,root);for(const key of Object.keys(env))if(/^GIT_|^SSH_|^GPG_|^GNUPG/i.test(key))delete env[key];
   // Suppress executable extension points. Reading status/diff never invokes repo hooks or external helpers.
   Object.assign(env,{GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:process.platform==='win32'?'NUL':'/dev/null',GIT_TERMINAL_PROMPT:'0',GIT_PAGER:'',GIT_OPTIONAL_LOCKS:'0',GIT_ATTR_NOSYSTEM:'1',GIT_NO_LAZY_FETCH:'1',GIT_NO_REPLACE_OBJECTS:'1'});
-  const fixed=['--no-pager','--no-optional-locks','--literal-pathspecs','-c','core.hooksPath='+(process.platform==='win32'?'NUL':'/dev/null'),'-c','core.worktree='+root,'-c','core.bare=false','-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','diff.ignoreSubmodules=all','-c','core.attributesFile='+ (process.platform==='win32'?'NUL':'/dev/null'),'-c','diff.external=','-c','core.sshCommand=false','-c','commit.gpgSign=false','-c','tag.gpgSign=false'];
+  const fixed=['-c','protocol.allow=never','-c','protocol.https.allow=always','-c','protocol.file.allow=always','-c','http.followRedirects=false','-c','credential.helper=','-c','submodule.recurse=false','-c','gc.auto=0','-c','maintenance.auto=false','--no-pager','--no-optional-locks','--literal-pathspecs','-c','core.hooksPath='+(process.platform==='win32'?'NUL':'/dev/null'),'-c','core.worktree='+root,'-c','core.bare=false','-c','core.fsmonitor=false','-c','core.untrackedCache=false','-c','diff.ignoreSubmodules=all','-c','core.attributesFile='+ (process.platform==='win32'?'NUL':'/dev/null'),'-c','diff.external=','-c','core.sshCommand=false','-c','commit.gpgSign=false','-c','tag.gpgSign=false'];
   return new Promise<string>((resolve,reject)=>{
    const child=spawn(binary,[...fixed,...args],{cwd:root,env,windowsHide:true,detached:process.platform!=='win32',stdio:['ignore','pipe','pipe']});this.children.add(child);let out='',err='',overflow=false;
-   const timer=setTimeout(()=>{overflow=true;terminate(child)},15000);
+   const timer=setTimeout(()=>{overflow=true;terminate(child)},args[0]==='fetch'||args[0]==='push'?90000:15000);
    child.stdout!.setEncoding('utf8').on('data',(s:string)=>{out+=s;if(out.length>500000){overflow=true;terminate(child)}});child.stderr!.setEncoding('utf8').on('data',(s:string)=>{err=(err+s).slice(-2000)});
    child.once('error',()=>{clearTimeout(timer);this.children.delete(child);reject(Error('无法启动 Git。'))});
    child.once('close',code=>{clearTimeout(timer);this.children.delete(child);if(generation!==this.generation)return reject(Error('项目操作已取消。'));try{this.project.directory(tree)}catch{return reject(Error('项目授权已改变。'))}if(code||overflow)reject(Error(overflow?'Git 输出过大或超时。':'Git 操作失败。请检查仓库状态和身份配置。'));else resolve(out)});

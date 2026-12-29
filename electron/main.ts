@@ -224,6 +224,16 @@ async function initialize(): Promise<void> {
   handle('code:bundle',(tree,targets)=>bundle.apply(id(tree),targets));
   handle('code:bundle-restore',(tree,snapshot)=>bundle.restore(id(tree),id(snapshot)));
   const git = new GitService(project,async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'warning',title,message:title,detail,buttons:['取消 / Cancel','允许 / Allow'],defaultId:0,cancelId:0})).response===1);
+  handle('git:cancel',tree=>{project.directory(id(tree));git.dispose()});
+  handle('git:compare',async(tree,path)=>{
+    const key=id(tree);const result=await git.compare(key,path);
+    edit.event(key,'Git',result?'对比冲突':'取消对比');return result;
+  });
+  handle('git:sync',async(tree,input)=>{
+    const key=id(tree);
+    try {const result=await git.sync(key,input);edit.event(key,'Git',result);return result}
+    catch(error){try{edit.event(key,'Git','操作失败或中止')}catch{}throw error}
+  });
   handle('git:status',tree=>git.status(id(tree)));
   handle('git:diff',(tree,path,staged)=>git.diff(id(tree),path,staged===true));
   handle('git:action',(tree,input)=>git.action(id(tree),input));

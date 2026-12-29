@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { _electron as electron } from "playwright-core";
-import { mkdtemp, rm, writeFile, readFile, mkdir } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readFile, mkdir, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,7 +60,7 @@ function samplePdf() {
     `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF`
   );
 }
-const profile = await mkdtemp(join(tmpdir(), "lf-studio-"));
+const profile = await realpath(await mkdtemp(join(tmpdir(), "lf-studio-")));
 const seen = [];
 const server = createServer(async (req, res) => {
   let body = "";
@@ -490,6 +490,30 @@ try {
   await allowDialog();await repair.getByText('撤销上一轮修复').click();await repair.getByText('已恢复',{exact:true}).waitFor();
   assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 42;');
   console.log('PASS: failing project check, approved repair, recheck and undo.');
+  const gitFixture=(cwd,...args)=>execFileSync('git',['-c','user.name=Fixture','-c','user.email=fixture@example.invalid',...args],{cwd,encoding:'utf8'});
+  const remote=join(profile,'remote.git'),clone=join(profile,'other');
+  gitFixture(profile,'init','-q','--bare','-b','main',remote);
+  gitFixture(folder,'branch','-M','main');gitFixture(folder,'config','core.autocrlf','false');
+  gitFixture(folder,'remote','add','origin',remote);gitFixture(folder,'add','--','src/components/demo.ts','src/components/debug.js','package.json','check.cjs');
+  await writeFile(join(folder,'.git','info','exclude'),'secrets.json\n*.java\n*.py\n');gitFixture(folder,'commit','-qm','initial');
+  const syncAction=async(name,expected)=>{
+    await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;let left=2;dialog.showMessageBox=async()=>{if(!--left)dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+    await gitPanel.getByRole('button',{name,exact:true}).click();
+    await gitPanel.locator('[role=status]').filter({hasText:expected}).waitFor({timeout:15000});
+    await gitPanel.locator('button:enabled').filter({hasText:'读取 / 刷新 Git 状态'}).waitFor();
+  };
+  await syncAction('推送当前分支','已推送');gitFixture(profile,'clone','-q',remote,clone);
+  for(const [cwd,value] of [[folder,'ours'],[clone,'theirs']]){
+    await writeFile(join(cwd,'src','components','debug.js'),`console.log('${value}');\n`);gitFixture(cwd,'commit','-qam',value);
+  }
+  gitFixture(clone,'push','-q');await syncAction('拉取并合并','合并出现冲突');
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1}}});
+  await gitPanel.getByRole('button',{name:'并排对比双方'}).click();
+  await gitPanel.locator('pre').filter({hasText:"console.log('ours')"}).waitFor();
+  await gitPanel.locator('pre').filter({hasText:"console.log('theirs')"}).waitFor();
+  await syncAction('保留传入整份文件','已暂存解决结果');
+  assert.match(await readFile(join(nested,'debug.js'),'utf8'),/theirs/);
+  console.log('PASS: Git push, conflicting pull and resolve incoming file in disposable repos.');
   await code.locator('.file-tabs button').first().click();
   assert.equal(await code.locator('.source-editor').inputValue(),'const greeting = 2;');
   await nav("usage");

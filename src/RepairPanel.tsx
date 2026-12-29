@@ -27,24 +27,30 @@ export function RepairPanel(props:Props){
     rejectGate=()=>reject(Error(L('已停止。','Stopped.')));
     review({...info,accept:()=>{review(undefined);rejectGate=undefined;resolve()}});
   });
+  const ensureSource=async(current:CodeFile)=>{
+   check();const disk=await api.openProjectFile(tree,current.entryId!);check();
+   if(disk.revision!==current.revision)throw Error(L('磁盘内容已改变，请重新载入后验证。','Disk contents changed. Reload before checking.'));
+  };
+  let expected:CodeFile=file;
   let count=0;
   try{
    const result=await repairLoop(file,{
     check,
     build:async()=>{
+     await ensureSource(expected);
      status(`${L('运行验证命令','Checking')} · ${++count}`);
      job=await api.runtime.start(tree,{command,shell})??'';
      if(!job)throw Error(L('已取消执行。','Command declined.'));
      for(;;){
       check();const row=(await api.runtime.jobs(tree)).find(r=>r.id===job);
       if(!row)throw Error('任务已关闭。');show(row.output);
-      if(row.finished){job='';return row}
+      if(row.finished){job='';await ensureSource(expected);return row}
       await new Promise(r=>setTimeout(r,250));
      }
     },
     ask:async prompt=>{
      status(L('发送前检查源码和错误输出是否含敏感信息。','Review diagnostics and source before sending.'));
-     await consent({prompt});check();
+     await consent({prompt});await ensureSource(expected);
      task=await api.askFile({workspaceId:props.workspaceId,projectId:props.projectId,locale:props.locale,localOnly:props.localOnly,mode:'confirm',preferredProviderId:target.id,prompt});
      check();const pending=(await api.getState()).tasks.find(t=>t.id===task),step=pending?.steps[0];
      if(!step||step.providerId!==target.id||step.model!==target.model||step.connectionFingerprint!==`${target.kind}|${target.baseUrl}`||pending?.status!=='awaiting-approval')throw Error('接收模型已变化，请重新确认。');
@@ -63,7 +69,7 @@ export function RepairPanel(props:Props){
      backup(rows=>[...rows.slice(-4),{id:saved.id,path:before.relative!}]);
      const next=await api.openProjectFile(tree,before.entryId!);
      if(next.text!==text)throw Error('磁盘内容已改变，请重新载入。');
-     props.onReload(next);return next;
+     expected=next;props.onReload(next);return next;
     }
    });
    status(`${L('验证通过，修复轮数','Check passed. Fixes')}: ${result}`);
