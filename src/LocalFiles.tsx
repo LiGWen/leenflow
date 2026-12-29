@@ -5,8 +5,10 @@ import {
   loadLibrary,
   snapshot,
 } from "./local-library";
+const TerminalPanel=lazy(()=>import('./TerminalPanel').then(m=>({default:m.TerminalPanel})));
 const Editor = lazy(() => import("./CodeEditor"));
 import { FileAssistant } from "./FileAssistant";
+import {IndexPanel} from './IndexPanel';
 import { ProjectBrowser } from "./ProjectBrowser";
 import { GitPanel } from './GitPanel';
 import { CodeTaskPanel } from './CodeTaskPanel';
@@ -380,7 +382,9 @@ export function CodeWorkspace(props: Props) {
     setApproved(false);
     setSaved(false);
   }
+  const [jump,jumpTo]=useState<{number:number}>();
   function select(i: number) {
+    jumpTo(undefined);
     reset();
     setQuestion("");
     setIndex(i);
@@ -526,6 +530,19 @@ export function CodeWorkspace(props: Props) {
             onSelect={select}
             onLoad={addProjectFile}
           />
+          {tree&&api&&<IndexPanel key={tree.id} tree={tree.id} zh={locale.startsWith('zh')} onError={onError} onJump={async hit=>{
+            if(busy)return;
+            const pos=files.findIndex(f=>f.entryId===hit.id);
+            if(pos>=0)select(pos);
+            else {
+              if(files.length>=20)throw Error(L('请先关闭部分标签。','Close some tabs first.'));
+              const source=await api.openProjectFile(tree.id,hit.id);
+              if(currentFiles.current!==files)throw Error(L('标签已改变，请重新选择。','Tabs changed; try again.'));
+              addProjectFile(source);
+            }
+            setEnhanced(true);jumpTo({number:hit.line});
+            requestAnimationFrame(()=>panel.current?.querySelector('.editor-sheet')?.scrollIntoView({block:'start'}));
+          }}/>}
           {[...new Set(files.map((f) => f.group))].map((group) => (
             <details open key={group}>
               <summary>{group || "/"}</summary>
@@ -640,7 +657,7 @@ export function CodeWorkspace(props: Props) {
                   projectFiles={files.map(f=>({path:f.relative??f.name,text:f.edited}))}
                   value={file.edited}
                   disabled={busy}
-                  fontSize={fontSize} wrap={wrap} onFormat={format}
+                  line={jump} fontSize={fontSize} wrap={wrap} onFormat={format}
                   onEdit={edit}
                 />
               </Suspense>
@@ -770,6 +787,7 @@ export function CodeWorkspace(props: Props) {
       {tree && <CodeTaskPanel key={'task-'+tree.id} {...props} tree={tree.id} files={files} onApplied={()=>{automatic(false);conflict(true);props.onNotice(L('项目已写入，请重新载入对应文件标签。','Project written. Reload affected file tabs.'))}}/>}
       {tree && <GitPanel key={'git-'+tree.id} tree={tree.id} locale={locale} onError={onError}/>}
       {tree && <DebugPanel key={'debug-'+tree.id} tree={tree} locale={locale} onError={onError}/>}
+      {tree&&<Suspense fallback={null}><TerminalPanel key={'pty-'+tree.id} tree={tree.id} locale={locale} onError={onError}/></Suspense>}
       {tree && <RuntimePanel key={tree.id} tree={tree.id} locale={locale} onError={onError}/>}
     </div>
   );

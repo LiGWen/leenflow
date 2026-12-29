@@ -209,6 +209,8 @@ export interface ComparisonInput {
 }
 
 export interface LeenFlowAPI {
+  terminal: import('./terminal').TerminalAPI;
+  index: import('./project-index').IndexAPI;
   git: import('./git').GitAPI;
   bundle: import('./code-bundle').BundleAPI;
   debug: import('./debug').DebugAPI;

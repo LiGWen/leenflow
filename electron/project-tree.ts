@@ -45,6 +45,8 @@ export class ProjectAccess {
     if (!this.current || this.current.id !== treeId) throw Error('项目已关闭，请重新打开。');
     return this.current.root;
   }
+  private truncated = false;
+  limited(tree:string){this.directory(tree);return this.truncated}
   private generation = 0;
   close(id?: string) {
     if (!id || this.current?.id === id) { this.current = undefined; this.generation++; }
@@ -95,6 +97,7 @@ export class ProjectAccess {
       a.parts.join("/").localeCompare(b.parts.join("/")),
     );
     if(generation!==this.generation) throw Error('目录已失效');
+    this.truncated=tree.limited;
     this.current = { id: tree.id, root, entries };
     return tree;
   }

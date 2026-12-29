@@ -415,7 +415,17 @@ try {
   await debug.locator('.runtime-output').filter({hasText:'DESKTOP_DEBUG_OK 42'}).waitFor();
   await debug.getByRole('button',{name:'停止调试',exact:true}).click();
   console.log('PASS: native Node debugging, entry pause, breakpoint, continue and stop.');
-  const runtime = code.locator('.runtime-panel:not(.debug-panel):not(.code-task-panel):not(.git-panel)');
+  const pty=code.locator('.terminal-panel');
+  const allowDialog=()=>app.evaluate(({dialog})=>{const prev=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=prev;return {response:1,checkboxChecked:false}}});
+  await allowDialog();await pty.getByRole('button',{name:'启动终端'}).click();
+  await pty.locator('.xterm').waitFor();
+  await pty.locator('.xterm').click();await page.keyboard.type('echo LF_PTY_INPUT');await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('.terminal-panel .xterm-rows')?.textContent?.split('LF_PTY_INPUT').length>=3,undefined,{timeout:15000});
+  await pty.getByRole('button',{name:'停止终端'}).click();await pty.getByText('终端已结束').waitFor();
+  const idx=code.locator('.index-panel');await idx.locator('summary').click();await allowDialog();await idx.getByText('构建本地索引').click();
+  await idx.getByLabel('索引关键字').fill('score');await idx.getByText('查找索引').click();await idx.locator('button').filter({hasText:'debug.js:1'}).waitFor();
+  console.log('PASS: interactive PTY input and output, stop and index unopened project source.');
+  const runtime = code.locator('.runtime-panel:not(.terminal-panel):not(.debug-panel):not(.code-task-panel):not(.git-panel)');
   await runtime.waitFor();
   await runtime.locator('.runtime-command').fill('echo LF_DESKTOP_RUNTIME');
   await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:0,checkboxChecked:false}}});

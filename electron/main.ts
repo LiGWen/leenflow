@@ -25,6 +25,8 @@ import { Runtime } from './runtime';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { importKnowledge, importCodeFiles } from './knowledge';
+import {TerminalService} from './terminal';
+import {ProjectIndex} from './project-index';
 import { ProjectAccess } from './project-tree';
 import { validateClipboardText } from "./clipboard";
 import { basename, join, resolve } from "node:path";
@@ -194,6 +196,16 @@ async function initialize(): Promise<void> {
   handle('code:import', () => withPicker(importCodeFiles));
   const project=new ProjectAccess();
   const edit=new ProjectEdit(project);
+  const terminal=new TerminalService(project,edit,async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'warning',title,message:title,detail,buttons:['取消 / Cancel','启动终端 / Start terminal'],defaultId:0,cancelId:0})).response===1);
+  handle('terminal:start',(tree,shell)=>terminal.start(id(tree),shell));
+  handle('terminal:read',(tree,session)=>terminal.read(id(tree),id(session)));
+  handle('terminal:write',(tree,session,text)=>terminal.write(id(tree),id(session),text));
+  handle('terminal:resize',(tree,session,cols,rows)=>terminal.resize(id(tree),id(session),cols,rows));
+  handle('terminal:stop',(tree,session)=>terminal.stop(id(tree),id(session)));
+  const index=new ProjectIndex(project,edit,async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'question',title,message:title,detail,buttons:['取消 / Cancel','读取 / Read'],defaultId:0,cancelId:0})).response===1);
+  handle('index:build',tree=>index.build(id(tree)));
+  handle('index:query',(tree,kind,term)=>index.query(id(tree),kind,term));
+  handle('index:clear',tree=>index.dispose(id(tree)));
   const runtime = new Runtime(project, async (title, detail) => (await dialog.showMessageBox(mainWindow!, {
     type: 'warning', title, message: title, detail,
     buttons: ['取消 / Cancel', '运行 / Run'], defaultId: 0, cancelId: 0,
@@ -211,7 +223,7 @@ async function initialize(): Promise<void> {
   handle('git:status',tree=>git.status(id(tree)));
   handle('git:diff',(tree,path,staged)=>git.diff(id(tree),path,staged===true));
   handle('git:action',(tree,input)=>git.action(id(tree),input));
-  app.on('will-quit', () => {runtime.dispose();debuggerService.dispose();bundle.dispose();git.dispose()});
+  app.on('will-quit', () => {terminal.dispose();index.dispose();runtime.dispose();debuggerService.dispose();bundle.dispose();git.dispose()});
   handle('runtime:shells', tree => runtime.shells(id(tree)));
   handle('runtime:environments', tree => runtime.environments(id(tree)));
   handle('runtime:start', (tree, input) => runtime.start(id(tree), input));
@@ -231,7 +243,7 @@ async function initialize(): Promise<void> {
       const previous=recent.find(r=>r.id===recentId&&r.scope===scope);
       const selected=await dialog.showOpenDialog(win,{properties:['openDirectory'],defaultPath:previous?.path});
       if(selected.canceled || !selected.filePaths.length || controller.signal.aborted)return null;
-      runtime.dispose();debuggerService.dispose();bundle.dispose();git.dispose();
+      terminal.dispose();index.dispose();runtime.dispose();debuggerService.dispose();bundle.dispose();git.dispose();
       const tree=await project.list(selected.filePaths[0],controller.signal);
       edit.reset();const path=project.directory(tree.id);
       recent.splice(0,recent.length,{scope,id:randomUUID(),path},...recent.filter(r=>r.path!==path||r.scope!==scope).slice(0,39));
@@ -243,14 +255,14 @@ async function initialize(): Promise<void> {
     }finally{scan=undefined;}
   }));
   handle('code:cancel-scan',()=>{scan?.abort();edit.cancel()});
-  handle('code:close',tree=>{const key=id(tree);runtime.dispose(key);debuggerService.dispose(key);bundle.dispose(key);git.dispose();project.close(key)});
+  handle('code:close',tree=>{const key=id(tree);terminal.dispose(key);index.dispose(key);runtime.dispose(key);debuggerService.dispose(key);bundle.dispose(key);git.dispose();project.close(key)});
   handle('code:open',async(tree,file)=>(await edit.read(id(tree),id(file))).file);
   handle('code:stamp',async(tree,file)=>{
     try {return (await project.resolve(id(tree),id(file))).stamp}
     catch {throw Error('文件已变化或不可访问。')}
   });
   const refresh=async(tree:string)=>{
-    runtime.dispose(tree);debuggerService.dispose(tree);bundle.dispose(tree);git.dispose();
+    terminal.dispose(tree);index.dispose(tree);runtime.dispose(tree);debuggerService.dispose(tree);bundle.dispose(tree);git.dispose();
     const next=await project.list(project.directory(tree),new AbortController().signal);
     edit.reset();return next;
   };

@@ -14,6 +14,7 @@ export class ProjectEdit {
   reset(){this.rights.clear();this.log=[];this.cancel()}
   cancel(){this.search++}
   history(tree:string){this.project.directory(tree);return this.log.slice()}
+  event(tree:string,action:string,name:string){this.project.directory(tree);this.record(action,name)}
   private record(action:string,name:string){this.log.unshift(`${new Date().toLocaleTimeString()}  ${action}  ${name}`);this.log.length=Math.min(100,this.log.length)}
   grant(tree:string,kind:string){this.project.directory(tree);this.rights.add(tree+':'+kind);this.record('授权',kind)}
   private check(tree:string,kind:string){this.project.directory(tree);if(!this.rights.has(tree+':'+kind))throw Error('本次目录未授权此操作。')}

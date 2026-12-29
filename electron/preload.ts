@@ -8,6 +8,18 @@ import type {
 } from "../shared/types";
 
 const api: LeenFlowAPI = {
+  terminal:{
+    start:(tree,shell)=>ipcRenderer.invoke('terminal:start',tree,shell),
+    read:(tree,id)=>ipcRenderer.invoke('terminal:read',tree,id),
+    write:(tree,id,data)=>ipcRenderer.invoke('terminal:write',tree,id,data),
+    resize:(tree,id,cols,rows)=>ipcRenderer.invoke('terminal:resize',tree,id,cols,rows),
+    stop:(tree,id)=>ipcRenderer.invoke('terminal:stop',tree,id),
+  },
+  index: {
+    build: tree=>ipcRenderer.invoke('index:build',tree),
+    query: (tree,kind,term)=>ipcRenderer.invoke('index:query',tree,kind,term),
+    clear: tree=>ipcRenderer.invoke('index:clear',tree),
+  },
   git: {
     status: tree=>ipcRenderer.invoke('git:status',tree),
     diff: (tree,path,staged)=>ipcRenderer.invoke('git:diff',tree,path,staged),
