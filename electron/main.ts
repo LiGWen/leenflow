@@ -16,6 +16,7 @@ import { checkRelease } from './releases';
 import { desktopText } from '../shared/desktop';
 import { validateArtifact } from "./artifacts";
 import { ProjectEdit } from './project-edit';
+import { ProjectRuntime } from './project-runtime';
 import { Runtime } from './runtime';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -183,6 +184,8 @@ async function initialize(): Promise<void> {
     type: 'warning', title, message: title, detail,
     buttons: ['取消 / Cancel', '运行 / Run'], defaultId: 0, cancelId: 0,
   })).response === 1);
+  const projectRuntime = new ProjectRuntime(project, async (title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'question',title,message:title,detail,buttons:['取消 / Cancel','读取 / Read'],defaultId:0,cancelId:0})).response===1);
+  handle('runtime:profiles',tree=>projectRuntime.profiles(id(tree)));
   app.on('will-quit', () => runtime.dispose());
   handle('runtime:shells', tree => runtime.shells(id(tree)));
   handle('runtime:environments', tree => runtime.environments(id(tree)));

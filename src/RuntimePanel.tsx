@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Locale } from '../shared/types';
 import type { Job, Tool } from '../shared/runtime';
+import { profileCommand, type ProjectProfiles } from '../shared/project-runtime';
 import './runtime.css';
 export function RuntimePanel({tree,locale,onError}:{tree:string;locale:Locale;onError:(error:unknown)=>void}) {
   const zh=locale.startsWith('zh'); const L=(cn:string,en:string)=>zh?cn:en;
@@ -9,6 +10,7 @@ export function RuntimePanel({tree,locale,onError}:{tree:string;locale:Locale;on
   const [command,setCommand]=useState(''),[history,setHistory]=useState<string[]>([]);
   const [jobs,setJobs]=useState<Job[]>([]),[selected,select]=useState(''),[busy,setBusy]=useState(false);
   const [env,setEnv]=useState<{name:Tool;folders:string[]}[]>(),[toolDir,setToolDir]=useState('');
+  const [profiles,setProfiles]=useState<ProjectProfiles|null>();
   const [log,setLog]=useState<string[]>([]);
   useEffect(()=>{
     let alive=true, fetching=false;
@@ -32,6 +34,9 @@ export function RuntimePanel({tree,locale,onError}:{tree:string;locale:Locale;on
       <select aria-label={L('优先工具目录','Preferred tools directory')} value={toolDir} onChange={e=>setToolDir(e.target.value)}><option value="">{L('系统 PATH','System PATH')}</option>{[...new Set(env?.flatMap(r=>r.folders)??[])].map(p=><option key={p}>{p}</option>)}</select>
     </div>
     {env&&<details open><summary>{L('发现的工具路径，不代表版本或可用性已验证','Discovered paths; versions and functionality are not verified')}</summary><ul>{env.map(r=><li key={r.name}><strong>{r.name}</strong> · {r.folders.join(' · ')||L('未发现','Not found')}</li>)}</ul></details>}
+    <div className="run-profiles"><button disabled={busy||!api} onClick={()=>{setBusy(true);void api?.profiles(tree).then(setProfiles).catch(onError).finally(()=>setBusy(false))}}>{L('识别项目及运行配置','Detect project and run profiles')}</button>
+      {profiles&&<><p>{profiles.types.join(' · ')||L('未识别项目类型','Project type unknown')}</p><p>{L('选择配置仅填入命令，仍需点击运行并确认；安装依赖可能联网并执行安装脚本。运行前请保存文件。','Choosing a profile only fills the command. Run and approve it separately. Installing dependencies may access the network and execute scripts. Save files first.')}</p><div className="studio-row">{profiles.profiles.map(p=><button key={p.id} title={p.kind} onClick={()=>{try{setCommand(profileCommand(p,shell))}catch(e){onError(e)}}}>{p.label}</button>)}</div>{profiles.notes.map((n,i)=><small key={i}>{n}<br/></small>)}</>}
+    </div>
     <form className="studio-row" onSubmit={e=>{e.preventDefault();void run()}}>
       <input className="runtime-command" aria-label={L('项目命令','Project command')} placeholder={L('例如 npm run dev 或 javac Main.java','For example: npm run dev or javac Main.java')} value={command} maxLength={3000} onChange={e=>setCommand(e.target.value)}/>
       <button className="primary" disabled={busy||!shell||!command.trim()}>{busy?L('等待确认','Awaiting confirmation'):L('运行命令','Run command')}</button>

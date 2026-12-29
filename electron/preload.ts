@@ -9,6 +9,7 @@ import type {
 
 const api: LeenFlowAPI = {
   runtime: {
+    profiles: tree=>ipcRenderer.invoke('runtime:profiles',tree),
     log: tree=>ipcRenderer.invoke('runtime:log',tree),
     shells: tree=>ipcRenderer.invoke('runtime:shells',tree),
     environments: tree=>ipcRenderer.invoke('runtime:environments',tree),

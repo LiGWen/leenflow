@@ -382,6 +382,13 @@ try {
   await runtime.locator('.runtime-output').filter({hasText:'LF_DESKTOP_RUNTIME'}).waitFor();
   await runtime.locator('[role=tab]').filter({hasText:'done'}).waitFor();
   console.log('PASS: native command denial, authorized shell execution and rendered output.');
+  await writeFile(join(folder,'package.json'), JSON.stringify({scripts:{build:'echo PROFILE_BUILD_OK'}}));
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+  await runtime.locator('.run-profiles > button').click();
+  await runtime.getByRole('button',{name:'npm run build',exact:true}).click();
+  assert.match(await runtime.locator('.runtime-command').inputValue(),/npm.*run.*build/);
+  assert.equal(await runtime.locator('[role=tab]').count(),1);
+  console.log('PASS: project scripts detected only on approval; profile selection does not execute.');
   await code.locator('.file-tabs button').first().click();
   assert.equal(await code.locator('.source-editor').inputValue(),'const greeting = 2;');
   await nav("usage");
