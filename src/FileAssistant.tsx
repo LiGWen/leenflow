@@ -34,6 +34,7 @@ interface Props extends StudioProps {
   onDraft: (text: string) => void;
   filename?: string;
   onPropose?: (text: string) => void;
+  onBundle?: (answer: string) => void;
 }
 export function FileAssistant(props: Props) {
   const {
@@ -193,6 +194,7 @@ export function FileAssistant(props: Props) {
                 {t("stop")}
               </button>
             )}
+            {props.onBundle && current && round.status === 'completed' && step.output && <button className="preview-bundle" onClick={()=>props.onBundle?.(step.output)}>{locale.startsWith('zh')?'审核多文件修改清单':'Review multi-file changes'}</button>}
             {proposal && (
               <button
                 className="primary preview-proposal"

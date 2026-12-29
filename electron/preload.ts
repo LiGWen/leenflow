@@ -8,6 +8,10 @@ import type {
 } from "../shared/types";
 
 const api: LeenFlowAPI = {
+  bundle: {
+    apply: (tree,targets)=>ipcRenderer.invoke('code:bundle',tree,targets),
+    restore: (tree,id)=>ipcRenderer.invoke('code:bundle-restore',tree,id),
+  },
   debug: {
     start: (tree,file,lines)=>ipcRenderer.invoke('debug:start',tree,file,lines),
     state: tree=>ipcRenderer.invoke('debug:state',tree),

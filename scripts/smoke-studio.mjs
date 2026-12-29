@@ -71,7 +71,9 @@ const server = createServer(async (req, res) => {
   const request = JSON.parse(body);
   seen.push(request);
   res.writeHead(200, { "Content-Type": "text/event-stream" });
-  const result = request.messages.at(-1).content.includes("REVISE_THE_CODE")
+  const result = request.messages.at(-1).content.includes('BUNDLE_TASK')
+    ? '```json\n'+JSON.stringify({files:[{path:'src/components/demo.ts',text:'const score = 88;'}]})+'\n```'
+    : request.messages.at(-1).content.includes("REVISE_THE_CODE")
     ? "```ts filename=demo.ts\nconst score = 99;\n```"
     : request.model + " Bookstore";
   res.write(
@@ -345,7 +347,7 @@ try {
   await code.locator(".project-tree summary").nth(1).click();
   await code.locator(".project-tree button").filter({hasText:'demo.ts'}).click();
   await code.getByLabel("demo.ts", { exact: true }).waitFor();
-  await code.locator("textarea").last().fill("REVISE_THE_CODE");
+  await code.locator('.studio-sheet > textarea').last().fill("REVISE_THE_CODE");
   await code.locator(".stage-text button").first().click();
   await code.locator(".prepare-file").click();
   await code.locator(".approve-file").waitFor();
@@ -387,7 +389,7 @@ try {
   await debug.locator('.runtime-output').filter({hasText:'DESKTOP_DEBUG_OK 42'}).waitFor();
   await debug.getByRole('button',{name:'停止调试',exact:true}).click();
   console.log('PASS: native Node debugging, entry pause, breakpoint, continue and stop.');
-  const runtime = code.locator('.runtime-panel:not(.debug-panel)');
+  const runtime = code.locator('.runtime-panel:not(.debug-panel):not(.code-task-panel)');
   await runtime.waitFor();
   await runtime.locator('.runtime-command').fill('echo LF_DESKTOP_RUNTIME');
   await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:0,checkboxChecked:false}}});
@@ -406,6 +408,24 @@ try {
   assert.match(await runtime.locator('.runtime-command').inputValue(),/npm.*run.*build/);
   assert.equal(await runtime.locator('[role=tab]').count(),1);
   console.log('PASS: project scripts detected only on approval; profile selection does not execute.');
+  const bundle=code.locator('.code-task-panel');
+  await bundle.locator('label').filter({hasText:'src/components/demo.ts'}).locator('input').check();
+  await bundle.locator('textarea').fill('BUNDLE_TASK');
+  await bundle.locator('.stage-text > .studio-row button').first().click();
+  await bundle.locator('.prepare-file').click();
+  await bundle.locator('.approve-file').click();
+  await bundle.locator('.preview-bundle').click();
+  await bundle.locator('.added').filter({hasText:'88'}).waitFor();
+  await bundle.locator('label').filter({hasText:'我已审核全部差异'}).locator('input').check();
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+  await bundle.getByRole('button',{name:'确认应用到项目',exact:true}).click();
+  await bundle.locator('li').filter({hasText:'saved'}).waitFor();
+  assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 88;');
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+  await bundle.getByRole('button',{name:'恢复本次写入前快照',exact:true}).click();
+  await bundle.getByRole('button',{name:'恢复本次写入前快照',exact:true}).waitFor({state:'detached'});
+  assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 42;');
+  console.log('PASS: approved model bundle, explicit diff review, project write and conflict-safe session restore.');
   await code.locator('.file-tabs button').first().click();
   assert.equal(await code.locator('.source-editor').inputValue(),'const greeting = 2;');
   await nav("usage");
@@ -471,7 +491,7 @@ try {
     el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
   });
   await knowledge.locator('.doc-row').filter({hasText:'dragged.md'}).waitFor();
-  assert.equal(seen.length,7);
+  assert.equal(seen.length,8);
   console.log('PASS: library explicit persistence, reload, removal, text drop.');
   console.log(
     "PASS: 3-way compare, reported usage, catalog, drag/condition/plugin approvals, PDF/DOCX/XLSX/MD, reviewed draft, source diff/save, 8 locales.",

@@ -1,5 +1,10 @@
 # 灵流研发进度
 
+## 0.2.8 · 2026-12-29 · 多文件审核写入
+
+- 新增 `shared/code-bundle.ts`、`electron/code-bundle.ts`、`src/CodeTaskPanel.tsx`：最多 8 个已打开保存文件、逐次模型确认、JSON 清单校验、差异审核、原生写入确认、冲突保护及会话恢复。不是自主执行代理，不新建文件或自动运行命令。
+- `npm test` 28 文件 300 项通过、1 项可选本机环境测试跳过；完整 `test:desktop`（含类型检查和构建）、Windows 独立目录打包及 `test:packaged` 通过。桌面模拟模型实测提案、审核、写盘和恢复原内容。Windows 未签名包 138.9 MiB。真实模型 JSON 遵循率、干净系统安装与 Mac 人工验收待验证。
+
 ## 0.2.7 · 2026-12-29 · 本地代码智能
 
 - Monaco 接本地 JS/TS/JSON/HTML/CSS 语言 worker，已打开文件创建隔离虚拟 URI 模型，释放时销毁；不读磁盘、不装通用 LSP。`src/code-intelligence.ts` 固定 Prettier 插件和安全虚拟路径，编辑器快捷格式化及页面按钮。
