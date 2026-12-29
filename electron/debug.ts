@@ -4,7 +4,9 @@ import {delimiter,join,isAbsolute,relative,sep,extname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {cleanEnv,terminate,type Approval} from './runtime';
 import type {DebugState} from '../shared/debug';
+import {LineDebug} from './line-debug';
 export class Debugger {
+ private lines?:LineDebug;
  private child?:ChildProcess;private socket?:WebSocket;private tree='';private generation=0;private starting=false;private seq=0;
  private pending=new Map<number,{resolve:(v:any)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}>();
  private view:DebugState={running:false,paused:false,output:'',frames:[],variables:[]};
@@ -19,14 +21,19 @@ export class Debugger {
   if(msg.method==='Debugger.paused'){this.view.paused=true;this.view.frames=(msg.params?.callFrames??[]).slice(0,30).map((f:any)=>({id:f.callFrameId,name:String(f.functionName||'(anonymous)').slice(0,200),line:(f.location?.lineNumber??0)+1,file:String(f.url||f.location?.scriptId||'').slice(0,300),scope:f.scopeChain?.find((s:any)=>s.type==='local')?.object?.objectId}));this.view.variables=[]}
   if(msg.method==='Debugger.resumed'){this.view.paused=false;this.view.frames=[];this.view.variables=[]}
  }
- state(tree:string){this.project.directory(tree);return this.tree===tree?structuredClone(this.view):{running:false,paused:false,output:'',frames:[],variables:[]} as DebugState}
- dispose(tree?:string){if(tree&&tree!==this.tree)return;this.generation++;this.socket?.close();this.socket=undefined;if(this.child)terminate(this.child);this.child=undefined;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('调试已停止。'))}this.pending.clear();this.view.running=false;this.view.paused=false;this.view.frames=[];this.view.variables=[]}
+ state(tree:string){this.project.directory(tree);if(this.tree===tree&&this.lines)return this.lines.state();return this.tree===tree?structuredClone(this.view):{running:false,paused:false,output:'',frames:[],variables:[]} as DebugState}
+ dispose(tree?:string){if(tree&&tree!==this.tree)return;this.generation++;this.lines?.dispose();this.lines=undefined;this.socket?.close();this.socket=undefined;if(this.child)terminate(this.child);this.child=undefined;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('调试已停止。'))}this.pending.clear();this.view.running=false;this.view.paused=false;this.view.frames=[];this.view.variables=[]}
  async start(tree:string,file:string,breakpoints:number[]){
-  if(this.starting||this.child)throw Error('请先停止当前调试。');if(!Array.isArray(breakpoints)||breakpoints.length>100||breakpoints.some(n=>!Number.isInteger(n)||n<1||n>1000000))throw Error('断点无效。');
+  if(this.starting||this.child||this.lines?.state().running)throw Error('请先停止当前调试。');if(!Array.isArray(breakpoints)||breakpoints.length>100||breakpoints.some(n=>!Number.isInteger(n)||n<1||n>1000000))throw Error('断点无效。');
   this.starting=true;this.tree=tree;const generation=++this.generation;
   try{
    const root=this.project.directory(tree),source=(await this.project.resolve(tree,file)).path;
-   if(!['.js','.mjs','.cjs'].includes(extname(source)))throw Error('当前仅支持 Node.js JavaScript 文件调试。');
+   this.lines=undefined;
+   if(/\.(java|py)$/.test(source)){
+    this.lines=new LineDebug();
+    return await this.lines.start(root,source,[...new Set(breakpoints)],this.approve,async()=>generation===this.generation&&this.project.directory(tree)===root&&(await this.project.resolve(tree,file)).path===source);
+   }
+   if(!['.js','.mjs','.cjs'].includes(extname(source)))throw Error('请选择 JavaScript、Java 或 Python 文件。');
    const binary=await this.node(root);
    if(!await this.approve('启动 Node 调试 / Start Node debugging',`执行可信项目代码，具有当前用户权限，可能访问项目外文件和网络。不是沙箱。\nRuns project code as your user, not sandboxed.\n${binary}\n${source}\nBreakpoints: ${breakpoints.join(', ')}`))return false;
    if(generation!==this.generation||this.project.directory(tree)!==root||(await this.project.resolve(tree,file)).path!==source)throw Error('项目授权已改变。');
@@ -52,6 +59,7 @@ export class Debugger {
  async command(tree:string,command:string,frame?:string){
   this.project.directory(tree);if(this.tree!==tree)throw Error('调试会话无效。');
   if(command==='stop'){this.dispose(tree);return}
+  if(this.lines)return this.lines.command(command);
   if(command==='variables'){
    const scope=this.view.frames.find(f=>f.id===frame)?.scope;if(!scope)throw Error('请选择局部作用域。');
    const result=await this.request('Runtime.getProperties',{objectId:scope,ownProperties:true,generatePreview:false});

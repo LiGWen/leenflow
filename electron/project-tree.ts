@@ -41,6 +41,7 @@ export class ProjectAccess {
     root: string;
     entries: Map<string, string[]>;
   };
+  activeId(){if(!this.current)throw Error('项目已关闭。');return this.current.id}
   directory(treeId:string) {
     if (!this.current || this.current.id !== treeId) throw Error('项目已关闭，请重新打开。');
     return this.current.root;

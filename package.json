@@ -1,6 +1,6 @@
 {
   "name": "leenflow",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "private": true,
   "type": "module",
   "description": "灵流 · 面向每个人的多模型 AI 工作台",
@@ -84,8 +84,14 @@
       "package.json"
     ],
     "extraResources": [
-      {"from":"node_modules/@xterm/xterm/LICENSE","to":"licenses/xterm.txt"},
-      {"from":"node_modules/@xterm/addon-fit/LICENSE","to":"licenses/xterm-fit.txt"},
+      {
+        "from": "node_modules/@xterm/xterm/LICENSE",
+        "to": "licenses/xterm.txt"
+      },
+      {
+        "from": "node_modules/@xterm/addon-fit/LICENSE",
+        "to": "licenses/xterm-fit.txt"
+      },
       {
         "from": "node_modules/prettier/LICENSE",
         "to": "licenses/prettier.txt"
@@ -108,7 +114,9 @@
       }
     ],
     "npmRebuild": false,
-    "asarUnpack": ["node_modules/node-pty/**"],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
     "asar": true,
     "win": {
       "icon": "build/icon.ico",

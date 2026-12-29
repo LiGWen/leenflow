@@ -212,7 +212,11 @@ async function initialize(): Promise<void> {
   })).response === 1);
   const projectRuntime = new ProjectRuntime(project, async (title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'question',title,message:title,detail,buttons:['取消 / Cancel','读取 / Read'],defaultId:0,cancelId:0})).response===1);
   handle('runtime:profiles',tree=>projectRuntime.profiles(id(tree)));
-  const debuggerService = new Debugger(project,async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'warning',title,message:title,detail,buttons:['取消 / Cancel','启动 / Start'],defaultId:0,cancelId:0})).response===1);
+  const debuggerService = new Debugger(project,async(title,detail)=>{
+    const tree=project.activeId();
+    const approved=(await dialog.showMessageBox(mainWindow!,{type:'warning',title,message:title,detail,buttons:['取消 / Cancel','启动 / Start'],defaultId:0,cancelId:0})).response===1;
+    edit.event(tree,approved?'批准调试':'拒绝调试',title);return approved;
+  });
   handle('debug:start',(tree,file,lines)=>debuggerService.start(id(tree),id(file),lines));
   handle('debug:state',tree=>debuggerService.state(id(tree)));
   handle('debug:command',(tree,command,frame)=>debuggerService.command(id(tree),command,frame));

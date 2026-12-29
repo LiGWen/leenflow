@@ -353,6 +353,10 @@ try {
   await mkdir(nested, { recursive: true });
   await writeFile(join(nested, "demo.ts"), "const score = 1;");
   await writeFile(join(nested, "debug.js"), 'const score = 41;\nconsole.log("DESKTOP_DEBUG_OK",score+1);');
+  if(process.env.LEENFLOW_VERIFY_LANGUAGES){
+    await writeFile(join(nested,'demo.py'),'x = 3\nx += 1\nprint("PY_OK", x)\n');
+    await writeFile(join(nested,'Demo.java'),'public class Demo {\npublic static void main(String[] args) {\n int x = 3;\n x++;\n System.out.println("JAVA_OK" + x);\n}\n}');
+  }
   await writeFile(join(nested, "secrets.json"), "{}");
   execFileSync('git',['init','-q'],{cwd:folder});
   await app.evaluate(({ dialog }, folder) => {
@@ -363,7 +367,7 @@ try {
   }, folder);
   await code.locator(".project-browser button").first().click();
   await code.locator(".project-tree").waitFor();
-  assert.equal(await code.locator(".project-tree button").count(), 2);
+  assert.equal(await code.locator(".project-tree button").count(), process.env.LEENFLOW_VERIFY_LANGUAGES?4:2);
   await code.locator(".project-tree summary").first().click();
   await code.locator(".project-tree summary").nth(1).click();
   await code.locator(".project-tree button").filter({hasText:'demo.ts'}).click();
@@ -417,6 +421,14 @@ try {
   console.log('PASS: native Node debugging, entry pause, breakpoint, continue and stop.');
   const pty=code.locator('.terminal-panel');
   const allowDialog=()=>app.evaluate(({dialog})=>{const prev=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=prev;return {response:1,checkboxChecked:false}}});
+  if(process.env.LEENFLOW_VERIFY_LANGUAGES)for(const [name,line] of [['demo.py',2],['Demo.java',4]]){
+    await debug.locator('select').selectOption({label:'src/components/'+name});await debug.locator('input').fill(String(line));
+    await allowDialog();await debug.getByRole('button',{name:'启动调试'}).click();
+    await debug.locator('button').filter({hasText:`:${line} · ${name}`}).waitFor({timeout:15000});
+    await debug.getByRole('button',{name:'单步跳过'}).click();await debug.locator('button').filter({hasText:`:${line+1} · ${name}`}).waitFor();
+    await debug.getByRole('button',{name:'继续'}).click();await debug.locator('[role=status]').filter({hasText:'未运行'}).waitFor();
+    console.log('PASS: desktop breakpoint and step in '+name);
+  }
   await allowDialog();await pty.getByRole('button',{name:'启动终端'}).click();
   await pty.locator('.xterm').waitFor();
   await pty.locator('.xterm').click();await page.keyboard.type('echo LF_PTY_INPUT');await page.keyboard.press('Enter');

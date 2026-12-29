@@ -18,6 +18,7 @@ description: >-
 
 ## 产品定位
 
+- 0.2.13 的 LineDebug 接入单文件 Java、Python。设 LEENFLOW_VERIFY_LANGUAGES=1 且优先使用同一 JDK 的 java、javac、jdb 进行测试。
 - 0.2.12 起另有 TerminalService 交互终端，独立整会话审批，和 ProjectIndex 内存词法索引；均需撤销、停止与打包实测。
 - 0.2.11 起源文件上限在 shared/knowledge.ts 统一为 8 MiB，electron/source-file.ts 按字节检查；AI 输入、知识库和普通生成内容导出限额独立。默认 Monaco。
 - 0.2.3–0.2.9 编程能力实际范围及限制以 `docs/ide.md` 为准，不能按旧聊天规划认定全部完成。`electron/runtime.ts` 是逐次原生授权、非 PTY、非沙箱命令；`debug.ts` 仅 Node JavaScript inspector；`CodeEditor.tsx` 本地 worker 不是通用 LSP；`code-bundle.ts` 仅审核现存文件且非事务；`git.ts` 仅受限本地操作。Mac 托管任务可能因容量取消，逐标签重试失败项，不移动标签。
