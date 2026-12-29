@@ -209,6 +209,7 @@ export interface ComparisonInput {
 }
 
 export interface LeenFlowAPI {
+  debug: import('./debug').DebugAPI;
   runtime: import('./runtime').RuntimeAPI & import('./project-runtime').ProjectRuntimeAPI;
   visitSite(url: string): Promise<boolean>;
   checkRelease(): Promise<string|null>;

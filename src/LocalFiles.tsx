@@ -8,6 +8,7 @@ import {
 const Editor = lazy(() => import("./CodeEditor"));
 import { FileAssistant } from "./FileAssistant";
 import { ProjectBrowser } from "./ProjectBrowser";
+import { DebugPanel } from './DebugPanel';
 import { RuntimePanel } from './RuntimePanel';
 import type { StudioProps } from "./ComparePage";
 import { questionHits } from "../shared/knowledge";
@@ -725,6 +726,7 @@ export function CodeWorkspace(props: Props) {
           <p className="studio-sheet">{s("folderHint")}</p>
         )}
       </div>
+      {tree && <DebugPanel key={'debug-'+tree.id} tree={tree} locale={locale} onError={onError}/>}
       {tree && <RuntimePanel key={tree.id} tree={tree.id} locale={locale} onError={onError}/>}
     </div>
   );

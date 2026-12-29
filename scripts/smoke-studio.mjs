@@ -326,6 +326,7 @@ try {
   const nested = join(folder, "src", "components");
   await mkdir(nested, { recursive: true });
   await writeFile(join(nested, "demo.ts"), "const score = 1;");
+  await writeFile(join(nested, "debug.js"), 'const score = 41;\nconsole.log("DESKTOP_DEBUG_OK",score+1);');
   await writeFile(join(nested, "secrets.json"), "{}");
   await app.evaluate(({ dialog }, folder) => {
     dialog.showOpenDialog = async () => ({
@@ -335,10 +336,10 @@ try {
   }, folder);
   await code.locator(".project-browser button").first().click();
   await code.locator(".project-tree").waitFor();
-  assert.equal(await code.locator(".project-tree button").count(), 1);
+  assert.equal(await code.locator(".project-tree button").count(), 2);
   await code.locator(".project-tree summary").first().click();
   await code.locator(".project-tree summary").nth(1).click();
-  await code.locator(".project-tree button").click();
+  await code.locator(".project-tree button").filter({hasText:'demo.ts'}).click();
   await code.getByLabel("demo.ts", { exact: true }).waitFor();
   await code.locator("textarea").last().fill("REVISE_THE_CODE");
   await code.locator(".stage-text button").first().click();
@@ -370,7 +371,19 @@ try {
   await code.locator('[data-save-source]:disabled').waitFor();
   await code.locator('.project-savebar input:enabled').waitFor();
   assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 42;');
-  const runtime = code.locator('.runtime-panel');
+  const debug=code.locator('.debug-panel');
+  await debug.locator('select').selectOption({label:'src/components/debug.js'});
+  await debug.locator('input').fill('2');
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+  await debug.getByRole('button',{name:'启动调试',exact:true}).click();
+  await debug.locator('[role=status]').filter({hasText:'已暂停'}).waitFor();
+  await debug.getByRole('button',{name:'继续',exact:true}).click();
+  await debug.locator('[role=status]').filter({hasText:'已暂停'}).waitFor();
+  await debug.getByRole('button',{name:'继续',exact:true}).click();
+  await debug.locator('.runtime-output').filter({hasText:'DESKTOP_DEBUG_OK 42'}).waitFor();
+  await debug.getByRole('button',{name:'停止调试',exact:true}).click();
+  console.log('PASS: native Node debugging, entry pause, breakpoint, continue and stop.');
+  const runtime = code.locator('.runtime-panel:not(.debug-panel)');
   await runtime.waitFor();
   await runtime.locator('.runtime-command').fill('echo LF_DESKTOP_RUNTIME');
   await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:0,checkboxChecked:false}}});

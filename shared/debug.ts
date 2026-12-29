@@ -1,0 +1,2 @@
+export type DebugState={running:boolean;paused:boolean;output:string;frames:{id:string;name:string;line:number;file:string;scope?:string}[];variables:{name:string;value:string}[];error?:string};
+export type DebugAPI={start(tree:string,file:string,breakpoints:number[]):Promise<boolean>;state(tree:string):Promise<DebugState>;command(tree:string,command:'resume'|'pause'|'stepOver'|'stepInto'|'stepOut'|'stop'|'variables',frame?:string):Promise<void>};

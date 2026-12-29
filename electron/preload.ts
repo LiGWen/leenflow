@@ -8,6 +8,11 @@ import type {
 } from "../shared/types";
 
 const api: LeenFlowAPI = {
+  debug: {
+    start: (tree,file,lines)=>ipcRenderer.invoke('debug:start',tree,file,lines),
+    state: tree=>ipcRenderer.invoke('debug:state',tree),
+    command: (tree,command,frame)=>ipcRenderer.invoke('debug:command',tree,command,frame),
+  },
   runtime: {
     profiles: tree=>ipcRenderer.invoke('runtime:profiles',tree),
     log: tree=>ipcRenderer.invoke('runtime:log',tree),

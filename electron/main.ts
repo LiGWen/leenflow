@@ -16,6 +16,7 @@ import { checkRelease } from './releases';
 import { desktopText } from '../shared/desktop';
 import { validateArtifact } from "./artifacts";
 import { ProjectEdit } from './project-edit';
+import { Debugger } from './debug';
 import { ProjectRuntime } from './project-runtime';
 import { Runtime } from './runtime';
 import { readFile } from 'node:fs/promises';
@@ -186,7 +187,11 @@ async function initialize(): Promise<void> {
   })).response === 1);
   const projectRuntime = new ProjectRuntime(project, async (title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'question',title,message:title,detail,buttons:['取消 / Cancel','读取 / Read'],defaultId:0,cancelId:0})).response===1);
   handle('runtime:profiles',tree=>projectRuntime.profiles(id(tree)));
-  app.on('will-quit', () => runtime.dispose());
+  const debuggerService = new Debugger(project,async(title,detail)=>(await dialog.showMessageBox(mainWindow!,{type:'warning',title,message:title,detail,buttons:['取消 / Cancel','启动 / Start'],defaultId:0,cancelId:0})).response===1);
+  handle('debug:start',(tree,file,lines)=>debuggerService.start(id(tree),id(file),lines));
+  handle('debug:state',tree=>debuggerService.state(id(tree)));
+  handle('debug:command',(tree,command,frame)=>debuggerService.command(id(tree),command,frame));
+  app.on('will-quit', () => {runtime.dispose();debuggerService.dispose()});
   handle('runtime:shells', tree => runtime.shells(id(tree)));
   handle('runtime:environments', tree => runtime.environments(id(tree)));
   handle('runtime:start', (tree, input) => runtime.start(id(tree), input));
@@ -206,7 +211,7 @@ async function initialize(): Promise<void> {
       const previous=recent.find(r=>r.id===recentId&&r.scope===scope);
       const selected=await dialog.showOpenDialog(win,{properties:['openDirectory'],defaultPath:previous?.path});
       if(selected.canceled || !selected.filePaths.length || controller.signal.aborted)return null;
-      runtime.dispose();
+      runtime.dispose();debuggerService.dispose();
       const tree=await project.list(selected.filePaths[0],controller.signal);
       edit.reset();const path=project.directory(tree.id);
       recent.splice(0,recent.length,{scope,id:randomUUID(),path},...recent.filter(r=>r.path!==path||r.scope!==scope).slice(0,39));
@@ -218,13 +223,13 @@ async function initialize(): Promise<void> {
     }finally{scan=undefined;}
   }));
   handle('code:cancel-scan',()=>{scan?.abort();edit.cancel()});
-  handle('code:close',tree=>{const key=id(tree);runtime.dispose(key);project.close(key)});
+  handle('code:close',tree=>{const key=id(tree);runtime.dispose(key);debuggerService.dispose(key);project.close(key)});
   handle('code:open',async(tree,file)=>{
     try{return (await edit.read(id(tree),id(file))).file}
     catch{throw Error('请选择 2 MB 以内的常规 UTF-8 源文件，或刷新目录。')}
   });
   const refresh=async(tree:string)=>{
-    runtime.dispose(tree);
+    runtime.dispose(tree);debuggerService.dispose(tree);
     const next=await project.list(project.directory(tree),new AbortController().signal);
     edit.reset();return next;
   };

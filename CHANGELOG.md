@@ -1,5 +1,10 @@
 # 版本更新记录
 
+## 0.2.6 — 2026-12-29
+
+- 编程空间新增 Node.js JavaScript 调试：原生确认后启动、首行暂停、行号断点、继续/暂停、单步、调用栈及局部变量、输出与停止。
+- 调试器只连接本次启动产生的回环 inspector 地址，关闭目录撤销会话。当前并非通用 DAP，不支持 Java/Python/TypeScript 直接调试、表达式执行或调试控制台。
+
 ## 0.2.5 — 2026-12-29
 
 - 项目命令面板支持经授权读取根目录清单与 npm scripts，识别 Node、Java/Maven/Gradle、Python、Go、Rust、.NET、CMake、PHP/Composer 和 Shopify 项目。

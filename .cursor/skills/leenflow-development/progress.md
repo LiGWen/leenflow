@@ -1,5 +1,10 @@
 # 灵流研发进度
 
+## 0.2.6 · 2026-12-29 · Node 断点调试
+
+- 基于 `45f5429`；主进程启动可信 PATH 的独立 Node.js，使用本次随机回环 inspector 提供首行暂停、行断点、单步、局部变量、调用栈及停止。仅 JS，不包含 DAP / Java / Python / 条件断点或表达式执行。目录失效时终止调试。基础模块与临时项目真实调试、拒绝授权测试通过。
+- 本轮新增 2 项调试单测；发布范围基于 293 项增加至 295 项（工作区另有后续多文件 3 项，不计入此标签）。`npm run test:desktop` 在真实 Electron 测试首行、断点、继续、输出和停止；Windows 独立输出打包及 `test:packaged` 通过（未签名 136.5 MiB）；Mac 与干净系统安装待验收。可选 `LEENFLOW_VERIFY_LANGUAGES=1 npx vitest run tests/languages.test.ts` 实际验证 Java 编译与 Java/Python/Node 运行通过；本机选择 JDK 21 目录解决 Java 8 默认运行时不匹配。
+
 ## 0.2.5 · 2026-12-29 · 项目运行配置
 
 - 基于 `ff21f4e` 建立 release-0.2.5。`shared/project-runtime.ts` 提供常见根清单识别和受限命令模板，`electron/project-runtime.ts` 原生确认后读取有界 package.json scripts，选择模板不执行。没有自动运行清单、安装运行时或解析任意项目配置。

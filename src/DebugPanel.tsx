@@ -1,0 +1,15 @@
+import {useEffect,useState} from 'react';
+import type {ProjectTree} from '../shared/knowledge';import type {Locale} from '../shared/types';import type {DebugState} from '../shared/debug';
+export function DebugPanel({tree,locale,onError}:{tree:ProjectTree;locale:Locale;onError:(e:unknown)=>void}){
+ const L=(a:string,b:string)=>locale.startsWith('zh')?a:b,api=window.leenflow?.debug;
+ const [file,setFile]=useState(''),[lines,setLines]=useState(''),[busy,setBusy]=useState(false),[state,setState]=useState<DebugState>();
+ useEffect(()=>{let active=true,fetching=false;const poll=async()=>{if(!api||fetching)return;fetching=true;try{const s=await api.state(tree.id);if(active)setState(s)}catch{}finally{fetching=false}};void poll();const t=setInterval(()=>void poll(),500);return()=>{active=false;clearInterval(t)}},[tree.id]);
+ const run=async(fn:()=>Promise<unknown>)=>{setBusy(true);try{await fn()}catch(e){onError(e)}finally{setBusy(false)}};
+ return <section className="runtime-panel debug-panel"><h2>{L('Node.js 断点调试','Node.js breakpoint debugging')}</h2><p>{L('仅支持已安装独立 Node.js 的 JavaScript 文件。先保存源文件；启动会暂停首行。断点行号以磁盘内容为准。Java、Python 和通用调试适配器尚未接入。','JavaScript files with standalone Node.js only. Save first. Execution pauses at entry; breakpoint lines refer to disk content. Java, Python and general debug adapters are not connected.')}</p>
+ <div className="studio-row"><select aria-label={L('调试文件','Debug file')} value={file} onChange={e=>setFile(e.target.value)} disabled={state?.running||busy}><option value="">{L('选择 JavaScript 文件','Choose a JavaScript file')}</option>{tree.files.filter(f=>/\.(mjs|cjs|js)$/.test(f.parts.at(-1)!)).map(f=><option key={f.id} value={f.id}>{f.parts.join('/')}</option>)}</select><input aria-label={L('断点行号','Breakpoint lines')} value={lines} onChange={e=>setLines(e.target.value)} placeholder={L('断点行号，如 3,8','Breakpoint lines, e.g. 3,8')}/><button disabled={!file||busy||state?.running} onClick={()=>void run(()=>api!.start(tree.id,file,lines.trim()?lines.split(',').map(s=>Number(s.trim())):[]))}>{L('启动调试','Start debugging')}</button></div>
+ <div className="studio-row">{(['resume','pause','stepOver','stepInto','stepOut','stop'] as const).map((c,i)=><button key={c} disabled={busy||!state?.running||(c!=='pause'&&c!=='stop'&&!state?.paused)} onClick={()=>void run(()=>api!.command(tree.id,c))}>{L(['继续','暂停','单步跳过','单步进入','单步跳出','停止调试'][i],['Continue','Pause','Step over','Step into','Step out','Stop debugging'][i])}</button>)}<span role="status">{state?.running?(state.paused?L('已暂停','Paused'):L('运行中','Running')):L('未运行','Stopped')}</span></div>
+ {state?.frames.map(f=><button key={f.id} disabled={!f.scope||busy} onClick={()=>void run(()=>api!.command(tree.id,'variables',f.id))}>{f.name}:{f.line} · {f.file}</button>)}
+ {!!state?.variables.length&&<ul>{state.variables.map((v,i)=><li key={i}><code>{v.name} = {v.value}</code></li>)}</ul>}
+ {state?.output&&<pre className="runtime-output" aria-label={L('调试输出','Debug output')}>{state.output}</pre>}
+ </section>;
+}
