@@ -1,5 +1,11 @@
 # 灵流研发进度
 
+## 0.2.4 · 2026-12-29 · 本地命令与工具发现
+
+- 接续 `eef9b5e` 的未完成代码；确认 v0.2.3 发布运行 52284131344 成功且三平台安装包和校验文件已公开。未改写旧版本标签。
+- `electron/runtime.ts`、`shared/runtime.ts`、`src/RuntimePanel.tsx` 提供逐次原生确认的非交互命令、并行任务、输出、停止进程树、PATH 工具发现、工具目录优先级和会话审计。关闭/刷新目录撤销任务及待确认授权。不是 PTY 或隔离沙箱；详细范围见 `docs/ide.md`。
+- 本轮 `npm test` 24 文件 289 项通过；`npm run test:desktop`（含类型检查和构建）全套通过，新增真实桌面拒绝/批准命令和输出断言；`npm run dist:win -- --config.directories.output=release/0.2.4` 及指定输出的 `test:packaged` 通过。Windows 未签名安装包 136.5 MiB。未做干净系统安装、macOS 人工验收和真实付费模型验证。线上构建以当前标签 Actions 为准。
+
 ## 编程空间版本记录
 
 - 0.2.3：`electron/project-edit.ts` 处理目录授权、冲突与写入，`src/LocalFiles.tsx` 和 `ProjectBrowser.tsx` 集成。284 项单测通过，桌面测试在临时项目验证 Ctrl+S。具体范围见 `docs/ide.md`。

@@ -370,6 +370,18 @@ try {
   await code.locator('[data-save-source]:disabled').waitFor();
   await code.locator('.project-savebar input:enabled').waitFor();
   assert.equal(await readFile(join(nested,'demo.ts'),'utf8'),'const score = 42;');
+  const runtime = code.locator('.runtime-panel');
+  await runtime.waitFor();
+  await runtime.locator('.runtime-command').fill('echo LF_DESKTOP_RUNTIME');
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:0,checkboxChecked:false}}});
+  await runtime.locator('form button').click();
+  await runtime.locator('form button:enabled').waitFor();
+  assert.equal(await runtime.locator('[role=tab]').count(),0);
+  await app.evaluate(({dialog})=>{const original=dialog.showMessageBox;dialog.showMessageBox=async()=>{dialog.showMessageBox=original;return {response:1,checkboxChecked:false}}});
+  await runtime.locator('form button').click();
+  await runtime.locator('.runtime-output').filter({hasText:'LF_DESKTOP_RUNTIME'}).waitFor();
+  await runtime.locator('[role=tab]').filter({hasText:'done'}).waitFor();
+  console.log('PASS: native command denial, authorized shell execution and rendered output.');
   await code.locator('.file-tabs button').first().click();
   assert.equal(await code.locator('.source-editor').inputValue(),'const greeting = 2;');
   await nav("usage");

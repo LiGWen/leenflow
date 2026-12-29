@@ -8,6 +8,14 @@ import type {
 } from "../shared/types";
 
 const api: LeenFlowAPI = {
+  runtime: {
+    log: tree=>ipcRenderer.invoke('runtime:log',tree),
+    shells: tree=>ipcRenderer.invoke('runtime:shells',tree),
+    environments: tree=>ipcRenderer.invoke('runtime:environments',tree),
+    start: (tree,input)=>ipcRenderer.invoke('runtime:start',tree,input),
+    jobs: tree=>ipcRenderer.invoke('runtime:jobs',tree),
+    stop: (tree,id)=>ipcRenderer.invoke('runtime:stop',tree,id),
+  },
   visitSite: url => ipcRenderer.invoke('leisure:visit', url),
   checkRelease: () => ipcRenderer.invoke('app:check-release'),
   getState: () => ipcRenderer.invoke("app:state"),

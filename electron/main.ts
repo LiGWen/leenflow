@@ -16,6 +16,7 @@ import { checkRelease } from './releases';
 import { desktopText } from '../shared/desktop';
 import { validateArtifact } from "./artifacts";
 import { ProjectEdit } from './project-edit';
+import { Runtime } from './runtime';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { importKnowledge, importCodeFiles } from './knowledge';
@@ -178,6 +179,17 @@ async function initialize(): Promise<void> {
   handle('code:import', () => withPicker(importCodeFiles));
   const project=new ProjectAccess();
   const edit=new ProjectEdit(project);
+  const runtime = new Runtime(project, async (title, detail) => (await dialog.showMessageBox(mainWindow!, {
+    type: 'warning', title, message: title, detail,
+    buttons: ['取消 / Cancel', '运行 / Run'], defaultId: 0, cancelId: 0,
+  })).response === 1);
+  app.on('will-quit', () => runtime.dispose());
+  handle('runtime:shells', tree => runtime.shells(id(tree)));
+  handle('runtime:environments', tree => runtime.environments(id(tree)));
+  handle('runtime:start', (tree, input) => runtime.start(id(tree), input));
+  handle('runtime:jobs', tree => runtime.jobs(id(tree)));
+  handle('runtime:stop', (tree, job) => runtime.stop(id(tree), id(job)));
+  handle('runtime:log', tree => runtime.log(id(tree)));
   const recentPath=join(app.getPath('userData'),'recent-folders.json');
   type Recent={scope:string;id:string;path:string};
   const recent:Recent[]=await readFile(recentPath,'utf8').then(raw=>{const rows=JSON.parse(raw);return Array.isArray(rows)?rows.filter(r=>typeof r?.path==='string'&&typeof r.id==='string').slice(0,40):[]}).catch(()=>[]);
@@ -191,6 +203,7 @@ async function initialize(): Promise<void> {
       const previous=recent.find(r=>r.id===recentId&&r.scope===scope);
       const selected=await dialog.showOpenDialog(win,{properties:['openDirectory'],defaultPath:previous?.path});
       if(selected.canceled || !selected.filePaths.length || controller.signal.aborted)return null;
+      runtime.dispose();
       const tree=await project.list(selected.filePaths[0],controller.signal);
       edit.reset();const path=project.directory(tree.id);
       recent.splice(0,recent.length,{scope,id:randomUUID(),path},...recent.filter(r=>r.path!==path||r.scope!==scope).slice(0,39));
@@ -202,12 +215,13 @@ async function initialize(): Promise<void> {
     }finally{scan=undefined;}
   }));
   handle('code:cancel-scan',()=>{scan?.abort();edit.cancel()});
-  handle('code:close',tree=>project.close(id(tree)));
+  handle('code:close',tree=>{const key=id(tree);runtime.dispose(key);project.close(key)});
   handle('code:open',async(tree,file)=>{
     try{return (await edit.read(id(tree),id(file))).file}
     catch{throw Error('请选择 2 MB 以内的常规 UTF-8 源文件，或刷新目录。')}
   });
   const refresh=async(tree:string)=>{
+    runtime.dispose(tree);
     const next=await project.list(project.directory(tree),new AbortController().signal);
     edit.reset();return next;
   };
